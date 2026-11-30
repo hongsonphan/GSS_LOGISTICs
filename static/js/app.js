@@ -16971,8 +16971,62 @@ function toOpenVendorPortal() {
     }
 }
 
+// In Lệnh Vận Chuyển = Danh sách xe giao hàng của khách (không phải bảng kê chuyến)
 function toPrintTransportOrder() {
-    window.print();
+    const data = currentTransportOrderData;
+    if (!data) {
+        if (typeof showToast === 'function') showToast('warning', 'Chưa tải xong dữ liệu Lệnh Vận Chuyển.', 'Chưa thể in');
+        return;
+    }
+    const co = (typeof getSystemCompanyProfile === 'function') ? getSystemCompanyProfile() : {};
+    const customer = String(data.customer || '').trim();
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const dateLine = `Ngày ${pad(now.getDate())} Tháng ${pad(now.getMonth() + 1)} Năm ${now.getFullYear()}`;
+    const rows = (data.rows || []).filter(r => !r.moved);
+    const body = rows.map((r, i) => `
+        <tr>
+            <td class="c">${i + 1}</td>
+            <td>${toEsc(r.container_number)}</td>
+            <td class="c">${toEsc(r.container_type || data.container_type || '')}</td>
+            <td>${toEsc(r.seal_number)}</td>
+            <td>${toEsc(r.tractor_plate)}</td>
+            <td>${toEsc(r.driver_name)}</td>
+            <td>${toEsc(r.driver_phone)}</td>
+            <td>${toEsc(r.driver_cccd)}</td>
+            <td>${toEsc(r.vendor_note || r.driver_note)}</td>
+        </tr>`).join('');
+
+    const w = window.open('', '_blank', 'width=1000,height=800');
+    if (!w) {
+        alert('Trình duyệt đã chặn cửa sổ in (Pop-up). Vui lòng cho phép mở pop-up.');
+        return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<title>Danh sách xe giao hàng</title>
+<style>
+@page { size: A4 landscape; margin: 12mm; }
+body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 0; padding: 12px; }
+.co { font-weight: 700; text-transform: uppercase; font-size: 13px; }
+.co-sub { font-size: 12px; }
+h1 { text-align: center; font-size: 18px; margin: 18px 0 4px; text-transform: uppercase; }
+.date { text-align: center; font-style: italic; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #000; padding: 5px 6px; font-size: 12px; }
+th { text-align: center; background: #f2f2f2; }
+td.c { text-align: center; }
+</style></head><body>
+<div class="co">${toEsc(co.company_name || '')}</div>
+<div class="co-sub">${toEsc(co.address || '')}${co.tax_code ? ' · MST: ' + toEsc(co.tax_code) : ''}</div>
+<h1>Danh sách xe giao hàng${customer ? ' ' + toEsc(customer) : ''}</h1>
+<div class="date">${dateLine}</div>
+<table>
+<thead><tr><th>STT</th><th>Số Cont</th><th>Loại Cont</th><th>Seal</th><th>Số Xe</th><th>Tên Tài xế</th><th>Số điện thoại</th><th>Số Căn cước</th><th>Ghi chú</th></tr></thead>
+<tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
+</table>
+<script>window.onload = function () { window.focus(); window.print(); };<\/script>
+</body></html>`);
+    w.document.close();
 }
 
 function toEsc(s) {
@@ -20005,8 +20059,8 @@ window.confirmDispatcherMilestone = async function(step) {
 let currentSalesSubTab = 'quotations';
 
 // Nhãn GẤP (chữ đỏ + icon, không viền) dưới ngày giờ ở cột Lịch Đóng; dùng chung Sales và Điều vận
-function renderRushLabel() {
-    return `<p class="text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5 mt-0.5"><i class="ph-bold ph-warning-circle"></i> GẤP</p>`;
+function renderRushLabel(ownLine = true) {
+    return `<p class="text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5${ownLine ? ' mt-0.5' : ''}"><i class="ph-bold ph-warning-circle"></i> GẤP</p>`;
 }
 
 function isRushBooking(b) {
@@ -20031,8 +20085,9 @@ function renderTableDateTimeCell(dateStr, timeStr = '', rush = false) {
                 <i class="ph-bold ph-calendar-blank text-slate-400 text-xs shrink-0"></i>
                 <span>${escapeHtml(datePart)}</span>
             </p>
-            ${timePart ? `<p class="text-xs text-slate-500 font-medium mt-0.5 pl-4">${escapeHtml(timePart)}</p>` : ''}
-            ${rush ? renderRushLabel() : ''}
+            ${timePart
+                ? `<div class="flex items-center gap-2 mt-0.5 pl-4"><span class="text-xs text-slate-500 font-medium">${escapeHtml(timePart)}</span>${rush ? renderRushLabel(false) : ''}</div>`
+                : (rush ? renderRushLabel() : '')}
         </div>
     `;
 }

@@ -1,8 +1,8 @@
 let currentSalesSubTab = 'quotations';
 
 // Nhãn GẤP (chữ đỏ + icon, không viền) dưới ngày giờ ở cột Lịch Đóng; dùng chung Sales và Điều vận
-function renderRushLabel() {
-    return `<p class="text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5 mt-0.5"><i class="ph-bold ph-warning-circle"></i> GẤP</p>`;
+function renderRushLabel(ownLine = true) {
+    return `<p class="text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5${ownLine ? ' mt-0.5' : ''}"><i class="ph-bold ph-warning-circle"></i> GẤP</p>`;
 }
 
 function isRushBooking(b) {
@@ -27,8 +27,9 @@ function renderTableDateTimeCell(dateStr, timeStr = '', rush = false) {
                 <i class="ph-bold ph-calendar-blank text-slate-400 text-xs shrink-0"></i>
                 <span>${escapeHtml(datePart)}</span>
             </p>
-            ${timePart ? `<p class="text-xs text-slate-500 font-medium mt-0.5 pl-4">${escapeHtml(timePart)}</p>` : ''}
-            ${rush ? renderRushLabel() : ''}
+            ${timePart
+                ? `<div class="flex items-center gap-2 mt-0.5 pl-4"><span class="text-xs text-slate-500 font-medium">${escapeHtml(timePart)}</span>${rush ? renderRushLabel(false) : ''}</div>`
+                : (rush ? renderRushLabel() : '')}
         </div>
     `;
 }

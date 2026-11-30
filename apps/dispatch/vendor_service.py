@@ -327,6 +327,37 @@ def _trip_row(trip):
     }
 
 
+def _digits(s):
+    return ''.join(ch for ch in str(s or '') if ch.isdigit())
+
+
+def _driver_cccd_maps(subcontractor):
+    """Danh bạ tài xế của nhà xe: số điện thoại -> CCCD, tên -> CCCD (chỉ tài xế đã có CCCD)."""
+    by_phone, by_name = {}, {}
+    for d in subcontractor.drivers.filter(is_deleted=False).exclude(citizen_id=''):
+        if _digits(d.phone):
+            by_phone.setdefault(_digits(d.phone), d.citizen_id)
+        by_name.setdefault((d.full_name or '').strip().lower(), d.citizen_id)
+    return by_phone, by_name
+
+
+def _trip_driver_cccd(trip, maps=None):
+    """CCCD lấy từ danh bạ tài xế đã khai báo (không nhập lại ở phiếu điều vận)."""
+    if trip is None:
+        return ''
+    sd = getattr(trip, 'subcontractor_driver', None)
+    if sd is not None and getattr(sd, 'citizen_id', ''):
+        return sd.citizen_id
+    d = getattr(trip, 'driver', None)
+    if d is not None and getattr(d, 'national_id', ''):
+        return d.national_id
+    if maps:
+        by_phone, by_name = maps
+        return (by_phone.get(_digits(trip.subcontractor_driver_phone))
+                or by_name.get((trip.subcontractor_driver_name or '').strip().lower(), ''))
+    return ''
+
+
 def row_editable(trip):
     return trip is None or trip.step_status == 'READY'
 
@@ -334,13 +365,14 @@ def row_editable(trip):
 def rows_for(alloc, for_vendor=True):
     """Đúng N dòng: dòng đã có chuyến lấy từ chuyến, dòng khác lấy từ bản nháp hoặc để trống."""
     from apps.gss.models import BookingContainer
-    trips = {t.vendor_line_no: t for t in alloc.trips.filter(is_deleted=False).exclude(step_status='CANCELLED').select_related('vehicle', 'trailer')}
+    trips = {t.vendor_line_no: t for t in alloc.trips.filter(is_deleted=False).exclude(step_status='CANCELLED').select_related('vehicle', 'trailer', 'subcontractor_driver', 'driver')}
     events_map = _trip_events_map([t.id for t in trips.values()])
     cancelled_cn = {t.vendor_line_no: t.container_number for t in alloc.trips.filter(is_deleted=False, step_status='CANCELLED').order_by('id') if t.container_number}
     drafts = alloc.draft_rows or {}
     by_line = {c.alloc_line_no: c for c in BookingContainer.objects.filter(allocation=alloc, is_deleted=False).select_related('delivery_loc')}
     cmode = bool(by_line) or container_mode(alloc.booking)
     finished = lifecycle(alloc)['finished'] if for_vendor else False
+    cccd_maps = None if for_vendor else _driver_cccd_maps(alloc.subcontractor)
     out = []
     for n in range(1, alloc.allocated_containers + 1):
         trip = trips.get(n)
@@ -381,6 +413,8 @@ def rows_for(alloc, for_vendor=True):
             'container_type': (bc.container_type if bc else '') or (booking_container_types(alloc.booking.container_size) or [''])[0],
             'delivery': ((bc.delivery_loc.name if bc.delivery_loc_id else bc.delivery_address) if bc else '') or '',
             'driver_note': (bc.driver_note if bc else '') or '',
+            # Số căn cước chỉ trả cho điều vận (bản in Lệnh vận chuyển), không gửi ra cổng nhà xe
+            **({} if for_vendor else {'driver_cccd': _trip_driver_cccd(trip, cccd_maps)}),
         })
     # Bổ sung các container đã chuyển đi (cancelled trip) nếu chưa có trong out
     seen_cnums = {r.get('container_number') for r in out if r.get('container_number')}

@@ -3,6 +3,12 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-11-30 (d) – In Lệnh Vận Chuyển = Danh sách xe giao hàng
+
+### Changed
+- Nút **In Lệnh Vận Chuyển** (trang Lệnh vận chuyển nhà xe) không còn in cả màn hình; in bản riêng "DANH SÁCH XE GIAO HÀNG [Tên khách hàng]", dòng "Ngày … Tháng … Năm …", cột STT | Số Cont | Loại Cont | Seal | Số Xe | Tên Tài xế | Số điện thoại | Số Căn cước | Ghi chú. Header công ty lấy từ hồ sơ khai báo.
+- API chi tiết phiếu chia cont (điều vận) trả thêm `driver_cccd` mỗi dòng; không trả ra cổng nhà xe.
+
 ## 2026-11-30 (c) – Bản in lấy đúng thông tin công ty đã khai báo
 
 ### Fixed
