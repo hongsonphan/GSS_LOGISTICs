@@ -3282,8 +3282,7 @@
       ` 3. Hạ rỗng: ${row.dropoff || b.dropoff_location || '—'}`,
       ...(notes.length ? ['Ghi chú:', ...notes] : []),
       `Mở lệnh & nộp chứng từ: ${fullDriverUrl}`
-    ].join('
-');
+    ].join('\n');
   }
 
   window.openDriverQrModal = function(lineNo) {
