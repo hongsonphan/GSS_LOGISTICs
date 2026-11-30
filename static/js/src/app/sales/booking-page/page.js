@@ -545,6 +545,9 @@ async function viewBookingDetail(bookingId, updateHistory = true) {
 
 
     if (form) form.reset();
+    if (typeof onBookingPriorityChange === 'function') onBookingPriorityChange();
+    if (typeof onBookingCargoCurrencyChange === 'function') onBookingCargoCurrencyChange();
+    if (typeof clearBookingBlDuplicate === 'function') clearBookingBlDuplicate();
 
 
 
@@ -1016,6 +1019,13 @@ async function viewBookingDetail(bookingId, updateHistory = true) {
         if (etaEl) etaEl.value = b.eta || '';
         const invoiceEl = document.getElementById('fullpage-booking-invoice-no');
         if (invoiceEl) invoiceEl.value = b.invoice_no || '';
+        const currencyEl = document.getElementById('fullpage-booking-cargo-currency');
+        if (currencyEl) currencyEl.value = b.cargo_currency === 'VND' ? 'VND' : 'USD';
+        const priorityEl = document.getElementById('fullpage-booking-priority');
+        if (priorityEl) priorityEl.value = b.priority === 'URGENT' ? 'URGENT' : 'NORMAL';
+        onBookingCargoCurrencyChange();
+        onBookingPriorityChange();
+        clearBookingBlDuplicate();
 
 
 
@@ -2066,6 +2076,8 @@ async function saveFullpageBooking(e) {
         formData.append('etd', etdVal || '');
         formData.append('eta', etaVal || '');
         formData.append('invoice_no', invoiceNo || '');
+        formData.append('cargo_currency', document.getElementById('fullpage-booking-cargo-currency')?.value || 'USD');
+        formData.append('priority', document.getElementById('fullpage-booking-priority')?.value || 'NORMAL');
 
 
 

@@ -20332,9 +20332,12 @@ function renderBookingsTable(bookings) {
 
     bookings.forEach((b, idx) => {
         const tr = document.createElement('tr');
-        tr.className = b.is_urgent 
-            ? 'hover:bg-amber-50/70 bg-amber-50/25 transition-colors' 
-            : 'hover:bg-slate-50 transition-colors';
+        const isRush = b.priority === 'URGENT' && b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+        tr.className = isRush
+            ? 'hover:bg-rose-100/80 bg-rose-50 transition-colors'
+            : (b.is_urgent
+                ? 'hover:bg-amber-50/70 bg-amber-50/25 transition-colors'
+                : 'hover:bg-slate-50 transition-colors');
         
         const statusBadge = b.status === 'PENDING_DISPATCH' 
             ? '<span class="text-xs font-semibold text-amber-700 whitespace-nowrap">Chờ điều xe</span>'
@@ -20344,7 +20347,7 @@ function renderBookingsTable(bookings) {
             ? '<span class="text-xs font-semibold text-emerald-700 whitespace-nowrap">Đã đủ cont</span>'
             : '<span class="text-xs font-semibold text-rose-700 whitespace-nowrap">Đã hủy</span>';
 
-        const urgentBadge = b.is_urgent ? `
+        const urgentBadge = (b.is_urgent || isRush) ? `
             <span class="ml-1 text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5">
                 <i class="ph-bold ph-warning-circle"></i> GẤP
             </span>
@@ -20462,7 +20465,7 @@ function renderBookingsTable(bookings) {
                 ${escapeHtml(b.customs_declaration_number || '-')}
             </td>
             <td data-col-key="cargo_value" class="p-3.5 text-right font-bold text-slate-900 text-sm tabular-nums whitespace-nowrap" style="display:none">
-                ${b.cargo_value ? `${new Intl.NumberFormat('vi-VN').format(Number(b.cargo_value))}` : '-'}
+                ${b.cargo_value ? `${new Intl.NumberFormat('vi-VN').format(Number(b.cargo_value))} <span class="text-[11px] text-slate-500 font-semibold">${b.cargo_currency === 'VND' ? 'VNĐ' : 'USD'}</span>` : '-'}
             </td>
             <td data-col-key="invoice_no" class="p-3.5 text-xs font-mono font-semibold text-slate-700 whitespace-nowrap" style="display:none">
                 ${escapeHtml(b.invoice_no || '-')}
@@ -23650,6 +23653,50 @@ if (typeof document !== 'undefined') {
     }
 }
 
+// Giá trị lô hàng: chọn VNĐ hoặc USD (chỉ đổi gợi ý nhập; số tiền lưu kèm mã tiền tệ)
+function onBookingCargoCurrencyChange() {
+    const cur = document.getElementById('fullpage-booking-cargo-currency')?.value || 'USD';
+    const input = document.getElementById('fullpage-booking-cargo-value');
+    if (input) input.placeholder = cur === 'USD' ? 'VD: 12.500' : 'VD: 250.000.000';
+}
+
+// Tình trạng: Gấp thì ô chọn đổi sang màu đỏ để người nhập thấy rõ
+function onBookingPriorityChange() {
+    const el = document.getElementById('fullpage-booking-priority');
+    if (!el) return;
+    const urgent = el.value === 'URGENT';
+    ['bg-rose-50', 'border-rose-300', 'text-rose-700'].forEach(c => el.classList.toggle(c, urgent));
+    ['bg-slate-50', 'border-slate-200', 'text-slate-800'].forEach(c => el.classList.toggle(c, !urgent));
+}
+
+// Chống trùng phiếu: hỏi máy chủ xem Số B/L đã có ở booking khác chưa (máy chủ vẫn chặn lại khi lưu)
+function clearBookingBlDuplicate() {
+    const msg = document.getElementById('fullpage-booking-number-dup');
+    if (msg) { msg.textContent = ''; msg.classList.add('hidden'); }
+}
+
+async function checkBookingBlDuplicate() {
+    const input = document.getElementById('fullpage-booking-number');
+    const msg = document.getElementById('fullpage-booking-number-dup');
+    const number = (input?.value || '').trim();
+    if (!input || !msg || !number) { clearBookingBlDuplicate(); return; }
+    const type = document.getElementById('fullpage-booking-type')?.value || 'EXPORT_FCL';
+    const exclude = document.getElementById('fullpage-booking-id')?.value || '';
+    try {
+        const res = await fetchWithAuth(`/api/bookings/check-bl/?number=${encodeURIComponent(number)}&type=${encodeURIComponent(type)}&exclude=${encodeURIComponent(exclude)}`);
+        const data = await res.json().catch(() => ({}));
+        if (input.value.trim() !== number) return;  // người dùng đã gõ tiếp, bỏ kết quả cũ
+        if (res.ok && data.duplicate) {
+            msg.textContent = `Trùng phiếu: ${data.message}`;
+            msg.classList.remove('hidden');
+        } else {
+            clearBookingBlDuplicate();
+        }
+    } catch (e) {
+        clearBookingBlDuplicate();
+    }
+}
+
 // ---- src/app/sales/booking-page/price-lines.js ----
 /* Giá Booking nhiều dòng: mỗi loại cont một đơn giá (tối đa 4 dòng, loại lấy từ ô Size).
  * Dòng 1 giữ id `fullpage-booking-price` để gợi ý báo giá và phần đọc giá cũ vẫn dùng được. */
@@ -24295,6 +24342,9 @@ async function viewBookingDetail(bookingId, updateHistory = true) {
 
 
     if (form) form.reset();
+    if (typeof onBookingPriorityChange === 'function') onBookingPriorityChange();
+    if (typeof onBookingCargoCurrencyChange === 'function') onBookingCargoCurrencyChange();
+    if (typeof clearBookingBlDuplicate === 'function') clearBookingBlDuplicate();
 
 
 
@@ -24766,6 +24816,13 @@ async function viewBookingDetail(bookingId, updateHistory = true) {
         if (etaEl) etaEl.value = b.eta || '';
         const invoiceEl = document.getElementById('fullpage-booking-invoice-no');
         if (invoiceEl) invoiceEl.value = b.invoice_no || '';
+        const currencyEl = document.getElementById('fullpage-booking-cargo-currency');
+        if (currencyEl) currencyEl.value = b.cargo_currency === 'VND' ? 'VND' : 'USD';
+        const priorityEl = document.getElementById('fullpage-booking-priority');
+        if (priorityEl) priorityEl.value = b.priority === 'URGENT' ? 'URGENT' : 'NORMAL';
+        onBookingCargoCurrencyChange();
+        onBookingPriorityChange();
+        clearBookingBlDuplicate();
 
 
 
@@ -25816,6 +25873,8 @@ async function saveFullpageBooking(e) {
         formData.append('etd', etdVal || '');
         formData.append('eta', etaVal || '');
         formData.append('invoice_no', invoiceNo || '');
+        formData.append('cargo_currency', document.getElementById('fullpage-booking-cargo-currency')?.value || 'USD');
+        formData.append('priority', document.getElementById('fullpage-booking-priority')?.value || 'NORMAL');
 
 
 

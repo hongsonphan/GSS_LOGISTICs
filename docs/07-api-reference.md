@@ -560,8 +560,12 @@ Tạo báo giá mới từ phân hệ Sale.
 | `eta` | `YYYY-MM-DD` hoặc null | Phải >= `etd`, sai trả 400 |
 | `cargo_value` | chuỗi 2 số lẻ (vd `"1500000.00"`) | Giá trị lô hàng, Decimal 18,2 |
 | `invoice_no` | chuỗi, tối đa 100 | Số invoice |
+| `cargo_currency` | `USD` (mặc định) hoặc `VND` | Tiền tệ của `cargo_value`; giá trị khác trả 400 |
+| `priority` | `NORMAL` (mặc định) hoặc `URGENT` | Tình trạng: Gấp thì dòng booking tô màu ở danh sách; giá trị khác trả 400 |
 | `customs_declaration_number` | chuỗi | Nhập: nhiều số ngăn bằng phẩy, chấm phẩy, khoảng trắng hoặc xuống dòng; mỗi số tối đa 30 ký tự, tự in hoa, bỏ trùng; sửa thì đồng bộ (số bỏ đi xóa mềm) |
 | `customs_numbers` | mảng chuỗi (chỉ trả về) | Danh sách số tờ khai đang hiệu lực (`gss.CustomsDeclarationRef`) |
+
+Chống trùng: Số B/L (`booking_number`, `mbl_number`, `hbl_number`) trùng booking khác đang hiệu lực trả 400. Kiểm trước khi lưu: `GET /api/bookings/check-bl/?number=<số>&type=<booking_type>&exclude=<id>` trả `{duplicate, booking_id, booking_code, customer, message}`.
 
 Chưa nhận: `discharge_date`, `do_expiry` qua `PUT /api/bookings/<id>/` và `POST /api/sales/`.
 

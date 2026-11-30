@@ -312,6 +312,9 @@ class BookingOrder(CompanyOwnedModel, TimeStampedModel, SoftDeleteModel):
     eta = models.DateField(null=True, blank=True, help_text="Ngày tàu dự kiến đến")
     cargo_value = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True, verbose_name="Giá trị lô hàng",
                                       help_text="Giá trị lô hàng (khai báo, VNĐ hoặc theo invoice)")
+    cargo_currency = models.CharField(max_length=3, default='USD', choices=[('VND', 'VNĐ'), ('USD', 'USD')], verbose_name="Tiền tệ giá trị lô hàng")
+    priority = models.CharField(max_length=10, default='NORMAL', db_index=True, choices=[('NORMAL', 'Bình thường'), ('URGENT', 'Gấp')],
+                                verbose_name="Tình trạng", help_text="Khách báo gấp thì chọn Gấp: dòng booking được tô màu trong danh sách")
     invoice_no = models.CharField(max_length=100, blank=True, default='', verbose_name="Invoice", help_text="Số Invoice")
     discharge_date = models.DateField(null=True, blank=True, help_text="Ngày dỡ hàng khỏi tàu")
     do_expiry = models.DateField(null=True, blank=True, help_text="Hạn lệnh giao hàng D/O")

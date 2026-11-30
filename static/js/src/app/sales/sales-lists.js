@@ -336,9 +336,12 @@ function renderBookingsTable(bookings) {
 
     bookings.forEach((b, idx) => {
         const tr = document.createElement('tr');
-        tr.className = b.is_urgent 
-            ? 'hover:bg-amber-50/70 bg-amber-50/25 transition-colors' 
-            : 'hover:bg-slate-50 transition-colors';
+        const isRush = b.priority === 'URGENT' && b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+        tr.className = isRush
+            ? 'hover:bg-rose-100/80 bg-rose-50 transition-colors'
+            : (b.is_urgent
+                ? 'hover:bg-amber-50/70 bg-amber-50/25 transition-colors'
+                : 'hover:bg-slate-50 transition-colors');
         
         const statusBadge = b.status === 'PENDING_DISPATCH' 
             ? '<span class="text-xs font-semibold text-amber-700 whitespace-nowrap">Chờ điều xe</span>'
@@ -348,7 +351,7 @@ function renderBookingsTable(bookings) {
             ? '<span class="text-xs font-semibold text-emerald-700 whitespace-nowrap">Đã đủ cont</span>'
             : '<span class="text-xs font-semibold text-rose-700 whitespace-nowrap">Đã hủy</span>';
 
-        const urgentBadge = b.is_urgent ? `
+        const urgentBadge = (b.is_urgent || isRush) ? `
             <span class="ml-1 text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5">
                 <i class="ph-bold ph-warning-circle"></i> GẤP
             </span>
@@ -466,7 +469,7 @@ function renderBookingsTable(bookings) {
                 ${escapeHtml(b.customs_declaration_number || '-')}
             </td>
             <td data-col-key="cargo_value" class="p-3.5 text-right font-bold text-slate-900 text-sm tabular-nums whitespace-nowrap" style="display:none">
-                ${b.cargo_value ? `${new Intl.NumberFormat('vi-VN').format(Number(b.cargo_value))}` : '-'}
+                ${b.cargo_value ? `${new Intl.NumberFormat('vi-VN').format(Number(b.cargo_value))} <span class="text-[11px] text-slate-500 font-semibold">${b.cargo_currency === 'VND' ? 'VNĐ' : 'USD'}</span>` : '-'}
             </td>
             <td data-col-key="invoice_no" class="p-3.5 text-xs font-mono font-semibold text-slate-700 whitespace-nowrap" style="display:none">
                 ${escapeHtml(b.invoice_no || '-')}

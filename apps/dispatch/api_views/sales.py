@@ -63,6 +63,8 @@ def _booking_extra_fields(b):
         'discharge_date': b.discharge_date.isoformat() if b.discharge_date else '',
         'do_expiry': b.do_expiry.isoformat() if b.do_expiry else '',
         'cargo_value': '' if b.cargo_value is None else f'{b.cargo_value:.2f}',
+        'cargo_currency': b.cargo_currency,
+        'priority': b.priority,
         'invoice_no': b.invoice_no or '',
         'customs_declaration_number': ', '.join(
             b.customs_refs.filter(is_deleted=False).order_by('id').values_list('number', flat=True)
@@ -459,7 +461,10 @@ class SalesAPIView(APIView):
             is_urgent = False
             urgent_reason = ''
             if b.status != BookingStatus.COMPLETED:
-                if b.loading_date and b.loading_date <= today + datetime.timedelta(days=2):
+                if b.priority == 'URGENT':
+                    is_urgent = True
+                    urgent_reason = 'Khách báo gấp'
+                elif b.loading_date and b.loading_date <= today + datetime.timedelta(days=2):
                     is_urgent = True
                     urgent_reason = 'Đóng hàng gấp trong 48h'
                 elif b.status == BookingStatus.PENDING_DISPATCH:
@@ -591,7 +596,7 @@ class SalesAPIView(APIView):
 
         # Số đơn hàng gấp (cần xử lý trong 48h hoặc đang chờ điều xe)
         urgent_bookings_qs = bookings.exclude(status=BookingStatus.COMPLETED).filter(
-            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH)
+            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH) | Q(priority='URGENT')
         ).distinct()
         urgent_bookings_count = urgent_bookings_qs.count()
         urgent_in_48h_count = bookings.exclude(status=BookingStatus.COMPLETED).filter(
@@ -665,7 +670,7 @@ class SalesAPIView(APIView):
         bk_pending = calc_booking_group(bookings.filter(status=BookingStatus.PENDING_DISPATCH))
         bk_dispatching = calc_booking_group(bookings.filter(status=BookingStatus.PARTIALLY_DISPATCHED))
         bk_urgent = calc_booking_group(bookings.exclude(status=BookingStatus.COMPLETED).filter(
-            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH)
+            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH) | Q(priority='URGENT')
         ).distinct())
         bk_drop_hook = calc_booking_group(bookings.filter(trips__is_split_trip=True).distinct())
         bk_completed = calc_booking_group(bookings.filter(status=BookingStatus.COMPLETED), is_completed_group=True)
@@ -777,8 +782,13 @@ class SalesAPIView(APIView):
                 invoice_no_s = str(data.get('invoice_no') or '').strip()
                 if len(invoice_no_s) > 100:
                     raise DjangoValidationError('Số Invoice quá dài (tối đa 100 ký tự).')
+                cargo_currency_s = gss_bookings.parse_cargo_currency(data.get('cargo_currency'))
+                priority_s = gss_bookings.parse_priority(data.get('priority'))
                 gss_bookings.split_customs_numbers(data.get('customs_declaration_number'))
-                _tmp = BookingOrder(container_size=str(data.get('container_size') or '').strip().upper())
+                gss_bookings.check_duplicate_bl(BookingOrder(
+                    booking_type=data.get('booking_type', 'EXPORT_FCL'), booking_number=data.get('booking_number', '').strip().upper(),
+                    mbl_number=data.get('mbl_number', '').strip().upper(), hbl_number=data.get('hbl_number', '').strip().upper()))
+                _tmp =BookingOrder(container_size=str(data.get('container_size') or '').strip().upper())
                 price_lines = gss_bookings.parse_price_lines(data, _tmp) or []
                 selling_freight_price = price_lines[0]['unit_price'] if price_lines else 0
             except DjangoValidationError as ve:
@@ -787,6 +797,7 @@ class SalesAPIView(APIView):
             curr_emp = getattr(request.user, 'employee', None)
             booking = BookingOrder.objects.create(
                 etd=etd_d, eta=eta_d, discharge_date=discharge_d, do_expiry=do_expiry_d, cargo_value=cargo_value_d, invoice_no=invoice_no_s,
+                cargo_currency=cargo_currency_s, priority=priority_s,
                 booking_code=booking_code,
                 customer=customer,
                 created_by=curr_emp,

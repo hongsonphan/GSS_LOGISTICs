@@ -160,7 +160,7 @@ erDiagram
 - `customers.RouteTariff`: Biểu cước theo từng tuyến đường, chuẩn hóa liên kết ForeignKey tới `master_data.Location` (`pickup_loc`, `delivery_loc`, `dropoff_loc`), đơn giá cước xuất hóa đơn và định mức lương chuyến tài xế.
 - `customers.Quotation`: Quản lý báo giá và phễu khách hàng (CRM).
 - `customers.BookingOrder`: Đơn hàng đặt xe / Booking tiếp nhận từ Sales/CS; chuẩn hóa lộ trình 3 điểm với ForeignKey `master_data.Location`. Đính kèm tệp tin gốc `booking_file` (`FileField` hỗ trợ PDF/Ảnh $\le 5\text{MB}$ có kiểm tra Magic Bytes và Pillow).
-  - **Trường bổ sung (migration `customers/0007`):** `etd` (DateField), `eta` (đã có), `cargo_value` (Decimal 18,2, Giá trị lô hàng), `invoice_no` (CharField 100). Số tờ khai lưu ở `gss.CustomsDeclarationRef` (`related_name='customs_refs'`, `number` tối đa 30 ký tự, số bỏ đi xóa mềm).
+  - **Trường bổ sung (migration `customers/0007`):** `etd` (DateField), `eta` (đã có), `cargo_value` (Decimal 18,2, Giá trị lô hàng), `invoice_no` (CharField 100). **Migration `customers/0010`:** `cargo_currency` (USD/VND, mặc định USD; booking cũ giữ VND), `priority` (NORMAL/URGENT, mặc định NORMAL, có index). Số tờ khai lưu ở `gss.CustomsDeclarationRef` (`related_name='customs_refs'`, `number` tối đa 30 ký tự, số bỏ đi xóa mềm).
   - `vendor_service.sync_booking_progress` tính lại trạng thái booking theo số xe/chuyến còn hiệu lực: 0 xe thì `PENDING_DISPATCH`, một phần thì `IN_PROGRESS` (Đang điều xe); gọi từ hủy gán, xóa mềm chuyến, `gss_workflow.cancel`, `reindex_allocation_lines`.
 
 #### F. Phân hệ Điều độ Vận tải (`apps/dispatch`)

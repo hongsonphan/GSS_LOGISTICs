@@ -3,6 +3,14 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-11-30 – Booking: tiền tệ lô hàng, chống trùng Số B/L, tình trạng Gấp
+
+### Added
+- **Giá trị lô hàng chọn VNĐ hoặc USD:** field `cargo_currency` (mặc định `USD`; booking cũ được giữ `VND`) trên `customers.BookingOrder`; ô chọn nằm trong ô Giá Trị Lô Hàng của form, cột "Trị Giá Đơn Hàng" ở danh sách hiện kèm đơn vị. Số tiền vẫn nhập số nguyên (làm tròn như trước).
+- **Chống trùng phiếu theo Số B/L:** Số B/L/Booking, MBL và HBL của một booking không được trùng bất kỳ ô nào của booking khác đang hiệu lực (không phân biệt hoa thường; bỏ qua booking đã hủy, đã xóa mềm và công ty khác). Booking Nội Địa không so ô Số B/L/Booking (đó là số PO). Máy chủ trả 400 nêu mã booking đã dùng ở cả `/api/sales/`, `/api/bookings/<id>/`, `/api/gss/bookings/`; form báo ngay khi rời ô Số B/L qua `GET /api/bookings/check-bl/?number=&type=&exclude=`.
+- **Tình trạng Bình thường / Gấp:** field `priority` (`NORMAL` mặc định, `URGENT`), ô "Tình Trạng" cạnh ô ngày hẹn ở khối Kế hoạch vận chuyển. Booking Gấp (chưa hoàn tất/hủy) tô đỏ nhạt cả dòng ở bảng "Danh sách Đơn đặt hàng", có nhãn GẤP, tính vào thẻ "Số đơn gấp" và bộ lọc Gấp (lý do "Khách báo gấp").
+- Migration `customers/0010_booking_currency_priority`. Test: `apps/dispatch/test_booking_priority_bl.py`.
+
 ## 2026-11-27 (Phiên 6) – Sửa lỗi phát hiện khi chạy giả lập Báo giá → Booking → Điều độ → Nhà xe → Tài xế
 
 ### Changed

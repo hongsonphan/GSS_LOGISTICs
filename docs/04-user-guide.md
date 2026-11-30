@@ -427,6 +427,9 @@ Lưu ý: nhật ký chỉ đọc, không sửa hay xóa được; thay đổi h�
 1. Mở Tab **2. Booking / Đơn Đặt Hàng** ➔ bấm **`Tạo Booking`**.
 2. Nhập phân loại dịch vụ (Kéo cont nhập / xuất / nội địa), số B/L (Master Bill / House Bill), hãng tàu, lộ trình 3 điểm (Nơi lấy vỏ ➔ Kho đóng hàng ➔ Nơi hạ vỏ/cảng), hạn cắt máng CY Cut-off.
 3. Nhập số ngày miễn phí Free DEM (lưu bãi) và Free DET (lưu vỏ).
+   - Ô **Giá trị lô hàng** có ô chọn **USD / VNĐ** ngay trong ô (mặc định USD).
+   - Nhập **Số B/L / Booking** trùng một booking khác đang chạy: hệ thống báo đỏ ngay dưới ô và không cho lưu; phải dùng số khác hoặc sửa/hủy phiếu cũ.
+   - Ô **Tình trạng** (cạnh ngày hẹn) mặc định **Bình thường**; khách báo gấp thì chọn **Gấp**: dòng booking tô đỏ nhạt trong "Danh sách Đơn đặt hàng".
    - Form đầy đủ còn có các ô **Giá trị lô hàng**, **ETD**, **ETA** (không được trước ETD) và **Invoice**.
    - Ô **Số tờ khai hải quan** nhận nhiều số, ngăn bằng dấu phẩy, chấm phẩy, khoảng trắng hoặc xuống dòng; hệ thống tự in hoa, bỏ số trùng và lưu lại.
    - Khi hủy gán xe hoặc hủy chuyến, booking tự trở về *Chờ điều xe* (hết xe) hoặc *Đang điều xe* (còn một phần).

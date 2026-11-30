@@ -16,6 +16,23 @@ def describe_dem_det(expiry):
     return describe(expiry, CompanyProfile.get_default_company().warn_days)
 
 
+class BookingCheckBlAPIView(APIView):
+    """GET /api/bookings/check-bl/?number=...&type=...&exclude=<id>: số B/L đã có ở booking nào chưa (kiểm trùng khi đang nhập)."""
+    permission_classes = [IsSalesOrDirector]
+
+    def get(self, request):
+        number = (request.query_params.get('number') or '').strip().upper()[:50]
+        exclude = request.query_params.get('exclude') or ''
+        dup = gss_bookings.find_duplicate_bl(
+            request.query_params.get('type') or 'EXPORT_FCL', number, number, number,
+            int(exclude) if exclude.isdigit() else None,
+        ) if number else None
+        if not dup:
+            return Response({'duplicate': False})
+        return Response({'duplicate': True, 'booking_id': dup.id, 'booking_code': dup.booking_code, 'customer': dup.customer.name,
+                         'message': f'Số B/L {number} đã có ở booking {dup.booking_code} ({dup.customer.name}).'})
+
+
 class BookingOrderDetailAPIView(APIView):
     """API Xem chi tiết, Cập nhật và Xóa mềm Đơn Đặt Hàng / Booking."""
     parser_classes = (MultiPartParser, FormParser, JSONParser)
@@ -132,6 +149,8 @@ class BookingOrderDetailAPIView(APIView):
             'do_expiry': b.do_expiry.isoformat() if b.do_expiry else '',
             'cargo_value': gss_bookings._money(b.cargo_value),
             'invoice_no': b.invoice_no or '',
+            'cargo_currency': b.cargo_currency,
+            'priority': b.priority,
             'customs_numbers': customs_nums,
             'customs_declaration_number': ', '.join(customs_nums),
             'pickup_location': b.pickup_location,
@@ -285,6 +304,11 @@ class BookingOrderDetailAPIView(APIView):
                 if len(inv) > 100:
                     raise DjangoValidationError('Số Invoice quá dài (tối đa 100 ký tự).')
                 b.invoice_no = inv
+            if 'cargo_currency' in data:
+                b.cargo_currency = gss_bookings.parse_cargo_currency(data['cargo_currency'])
+            if 'priority' in data:
+                b.priority = gss_bookings.parse_priority(data['priority'])
+            gss_bookings.check_duplicate_bl(b)
             gss_bookings.check_etd_eta(b.etd, b.eta)
             if 'customs_declaration_number' in data:
                 gss_bookings.split_customs_numbers(data['customs_declaration_number'])

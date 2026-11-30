@@ -7,7 +7,7 @@ from .trip_documents import TripAddDocumentAPIView, TripDocumentDetailAPIView  #
 from .driver import TripDriverMilestoneAPIView, TripDriverIncidentAPIView  # noqa: F401
 from .fleet import FleetAPIView  # noqa: F401
 from .sales import BookingActiveAPIView, BookingPriceLookupAPIView, SalesAPIView, QuotationDetailAPIView, QuotationStatusAPIView  # noqa: F401
-from .bookings import BookingOrderDetailAPIView, BookingOrderStatusAPIView, BookingDocumentDeleteAPIView  # noqa: F401
+from .bookings import BookingCheckBlAPIView, BookingOrderDetailAPIView, BookingOrderStatusAPIView, BookingDocumentDeleteAPIView  # noqa: F401
 from .customs import CustomsAPIView  # noqa: F401
 from .accounting import AccountingAPIView  # noqa: F401
 from .vendor_admin import VendorAdminOverviewAPIView, DriverLinkAdminAPIView, VendorAllocationExcelAdminAPIView, VendorAllocationBatchMessageAPIView  # noqa: F401

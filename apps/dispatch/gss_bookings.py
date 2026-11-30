@@ -50,6 +50,52 @@ def parse_cargo_value(value):
     return d.quantize(Decimal('0.01'))
 
 
+CARGO_CURRENCIES = ('VND', 'USD')
+PRIORITIES = ('NORMAL', 'URGENT')
+
+
+def parse_cargo_currency(value):
+    """'' / None -> USD (mặc định); VND hoặc USD (không phân biệt hoa thường); khác -> ValidationError."""
+    v = str(value or '').strip().upper() or 'USD'
+    if v not in CARGO_CURRENCIES:
+        raise ValidationError('Tiền tệ giá trị lô hàng chỉ nhận VND hoặc USD.')
+    return v
+
+
+def parse_priority(value):
+    """'' / None -> NORMAL; NORMAL hoặc URGENT; khác -> ValidationError."""
+    v = str(value or '').strip().upper() or 'NORMAL'
+    if v not in PRIORITIES:
+        raise ValidationError('Tình trạng booking chỉ nhận Bình thường hoặc Gấp.')
+    return v
+
+
+def find_duplicate_bl(booking_type, booking_number='', mbl_number='', hbl_number='', exclude_id=None):
+    """Booking đang hiệu lực (chưa xóa, chưa hủy) đã dùng cùng Số B/L; không có -> None.
+    So khớp không phân biệt hoa thường trên cả 3 ô (Số B/L-Booking, MBL, HBL). Booking nội địa dùng ô đầu làm số PO nên không đưa vào so khớp."""
+    nums = {str(n or '').strip().upper() for n in ((booking_number if booking_type != 'DOMESTIC' else ''), mbl_number, hbl_number)}
+    nums.discard('')
+    if not nums:
+        return None
+    cond = Q()
+    for n in nums:
+        cond |= Q(booking_number__iexact=n) | Q(mbl_number__iexact=n) | Q(hbl_number__iexact=n)
+    qs = BookingOrder.objects.filter(is_deleted=False).exclude(status=BookingStatus.CANCELLED).filter(cond).select_related('customer')
+    if exclude_id:
+        qs = qs.exclude(pk=exclude_id)
+    return qs.order_by('id').first()
+
+
+def check_duplicate_bl(booking):
+    """Ném ValidationError nếu Số B/L của booking đã có ở phiếu khác (chống nhập trùng phiếu)."""
+    dup = find_duplicate_bl(booking.booking_type, booking.booking_number, booking.mbl_number, booking.hbl_number, booking.pk)
+    if dup:
+        mine = {str(n or '').strip().upper() for n in (booking.booking_number if booking.booking_type != 'DOMESTIC' else '', booking.mbl_number, booking.hbl_number)} - {''}
+        theirs = {str(n or '').strip().upper() for n in (dup.booking_number, dup.mbl_number, dup.hbl_number)}
+        used = sorted(mine & theirs)[0]
+        raise ValidationError(f'Số B/L {used} đã có ở booking {dup.booking_code} ({dup.customer.name}). Không tạo trùng phiếu.')
+
+
 def check_etd_eta(etd, eta):
     """ETA (ngày tàu đến) phải cùng hoặc sau ETD (ngày tàu đi) khi nhập cả hai."""
     if etd and eta and eta < etd:
@@ -128,7 +174,7 @@ def serialize(b, detail=False):
         'dem': describe(b.dem_expiry, warn), 'det': describe(b.det_expiry, warn), **nums,
         'mbl_number': b.mbl_number, 'hbl_number': b.hbl_number, 'bl_number': b.hbl_number or b.mbl_number, 'cargo_mode': b.cargo_mode,
         'eta': _iso(b.eta), 'etd': _iso(b.etd), 'invoice_no': b.invoice_no,
-        'cargo_value': _money(b.cargo_value), 'container_mode': nums.get('containers', 0) > 0,
+        'cargo_value': _money(b.cargo_value), 'cargo_currency': b.cargo_currency, 'priority': b.priority, 'container_mode': nums.get('containers', 0) > 0,
     }
     if detail:
         row.update({
@@ -321,6 +367,11 @@ def save_booking(data, booking=None):
         if st == BookingStatus.CANCELLED and not creating and booking.trips.filter(is_deleted=False).exclude(step_status__in=['CANCELLED', 'READY']).exists():
             raise ValidationError('Booking có chuyến đã chạy, không hủy được. Hãy hủy từng chuyến trước.')
         booking.status = st
+    if 'cargo_currency' in data:
+        booking.cargo_currency = parse_cargo_currency(data['cargo_currency'])
+    if 'priority' in data:
+        booking.priority = parse_priority(data['priority'])
+    check_duplicate_bl(booking)
     if creating:
         booking.booking_code = next_code(BookingOrder, 'booking_code', f'BK.{timezone.localdate():%y%m}.', 3)
     customs_raw = data.get('customs_declaration_number') if 'customs_declaration_number' in data else None
