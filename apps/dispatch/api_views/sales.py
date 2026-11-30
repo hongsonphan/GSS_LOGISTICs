@@ -444,6 +444,11 @@ class SalesAPIView(APIView):
 
         bookings = bookings.order_by(
             models.Case(
+                models.When(priority='URGENT', status__in=[BookingStatus.PENDING_DISPATCH, BookingStatus.PARTIALLY_DISPATCHED], then=models.Value(0)),
+                default=models.Value(1),
+                output_field=models.IntegerField()
+            ),
+            models.Case(
                 models.When(status=BookingStatus.PENDING_DISPATCH, then=models.Value(1)),
                 models.When(status=BookingStatus.PARTIALLY_DISPATCHED, then=models.Value(2)),
                 models.When(status=BookingStatus.COMPLETED, then=models.Value(3)),
@@ -460,16 +465,10 @@ class SalesAPIView(APIView):
             # Xác định mức độ khẩn cấp theo ngày đóng hàng
             is_urgent = False
             urgent_reason = ''
-            if b.status != BookingStatus.COMPLETED:
-                if b.priority == 'URGENT':
-                    is_urgent = True
-                    urgent_reason = 'Khách báo gấp'
-                elif b.loading_date and b.loading_date <= today + datetime.timedelta(days=2):
-                    is_urgent = True
-                    urgent_reason = 'Đóng hàng gấp trong 48h'
-                elif b.status == BookingStatus.PENDING_DISPATCH:
-                    is_urgent = True
-                    urgent_reason = 'Chờ điều xe'
+            # Gấp chỉ theo ô Tình trạng do người nhập chọn (không tự suy ra từ ngày đóng hay trạng thái chờ điều xe)
+            if b.priority == 'URGENT' and b.status not in (BookingStatus.COMPLETED, BookingStatus.CANCELLED):
+                is_urgent = True
+                urgent_reason = 'Khách báo gấp'
 
             trips_list = [t for t in b.trips.select_related('vehicle', 'driver', 'subcontractor').all() if not t.is_deleted]
             has_drop_hook = any(t.is_split_trip for t in trips_list)
@@ -595,13 +594,8 @@ class SalesAPIView(APIView):
         total_completed_trips = completed_trips_qs.count()
 
         # Số đơn hàng gấp (cần xử lý trong 48h hoặc đang chờ điều xe)
-        urgent_bookings_qs = bookings.exclude(status=BookingStatus.COMPLETED).filter(
-            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH) | Q(priority='URGENT')
-        ).distinct()
+        urgent_bookings_qs = bookings.exclude(status__in=[BookingStatus.COMPLETED, BookingStatus.CANCELLED]).filter(priority='URGENT')
         urgent_bookings_count = urgent_bookings_qs.count()
-        urgent_in_48h_count = bookings.exclude(status=BookingStatus.COMPLETED).filter(
-            loading_date__lte=today + datetime.timedelta(days=2)
-        ).distinct().count()
 
         # Cụm 5 chỉ số tổng hợp kinh doanh tái cấu trúc theo chuẩn ERP:
         # 1. DOANH THU THỰC HIỆN | 2. DOANH THU DỰ KIẾN | 3. TỔNG ĐƠN HÀNG | 4. SỐ ĐƠN GẤP | 5. TỶ LỆ CHỐT BÁO GIÁ
@@ -629,7 +623,7 @@ class SalesAPIView(APIView):
             # Thẻ 4: SỐ ĐƠN GẤP
             'urgent_bookings': urgent_bookings_count,
             'urgent_trend': f"{urgent_bookings_count} Đơn Cần Xử Lý",
-            'urgent_note': f"{urgent_in_48h_count} đơn đóng hàng trong 48h",
+            'urgent_note': "Khách báo gấp (ô Tình trạng)",
 
             # Thẻ 5: TỶ LỆ CHỐT BÁO GIÁ (WIN RATE %)
             'win_rate': win_rate,
@@ -669,9 +663,7 @@ class SalesAPIView(APIView):
 
         bk_pending = calc_booking_group(bookings.filter(status=BookingStatus.PENDING_DISPATCH))
         bk_dispatching = calc_booking_group(bookings.filter(status=BookingStatus.PARTIALLY_DISPATCHED))
-        bk_urgent = calc_booking_group(bookings.exclude(status=BookingStatus.COMPLETED).filter(
-            Q(loading_date__lte=today + datetime.timedelta(days=2)) | Q(status=BookingStatus.PENDING_DISPATCH) | Q(priority='URGENT')
-        ).distinct())
+        bk_urgent = calc_booking_group(bookings.exclude(status__in=[BookingStatus.COMPLETED, BookingStatus.CANCELLED]).filter(priority='URGENT').distinct())
         bk_drop_hook = calc_booking_group(bookings.filter(trips__is_split_trip=True).distinct())
         bk_completed = calc_booking_group(bookings.filter(status=BookingStatus.COMPLETED), is_completed_group=True)
 

@@ -12495,6 +12495,11 @@ function renderDispatchOrdersTable() {
     }
 
     // 4. Sắp xếp (Sorting)
+    // Booking Gấp luôn lên đầu (sắp xếp ổn định: giữ nguyên thứ tự trong từng nhóm)
+    const rushFirst = () => {
+        if (typeof isRushBooking !== 'function') return;
+        filtered = filtered.map((b, i) => [b, i]).sort((x, y) => ((isRushBooking(y[0]) ? 1 : 0) - (isRushBooking(x[0]) ? 1 : 0)) || (x[1] - y[1])).map(p => p[0]);
+    };
     if (dispatchOrdersSortColumn) {
         const dir = (dispatchOrdersSortDirection === 'asc') ? 1 : -1;
         filtered.sort((a, b) => {
@@ -12514,6 +12519,8 @@ function renderDispatchOrdersTable() {
             return va.localeCompare(vb, 'vi') * dir;
         });
     }
+
+    if (!dispatchOrdersSortColumn || dispatchOrdersSortColumn === 'id' || dispatchOrdersSortColumn === 'loading_date') rushFirst();
 
     // Cập nhật số lượng hiển thị trên cột filter
     const elFilteredCount = document.getElementById('dispatch-orders-filtered-count');
@@ -12605,8 +12612,9 @@ function renderDispatchOrdersTable() {
             statusBadgeHtml = `<span class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200"><i class="ph-bold ph-clock"></i> Chờ phân bổ</span>`;
         }
 
+        const isRush = typeof isRushBooking === 'function' && isRushBooking(b);
         html += `
-        <tr class="hover:bg-teal-50/40 transition-colors">
+        <tr class="${isRush ? 'bg-rose-50 hover:bg-rose-100/80' : 'hover:bg-teal-50/40'} transition-colors">
             <td data-col-key="stt" class="p-2.5 text-center text-slate-400 font-mono text-[11px]">${idx + 1}</td>
             <td data-col-key="dispatch_code" class="p-2.5">
                 <strong class="${codeColor} font-bold font-mono text-xs">${codeDisplay}</strong>
@@ -12623,7 +12631,7 @@ function renderDispatchOrdersTable() {
                 ${statusBadgeHtml}
             </td>
             <td data-col-key="loading_date" class="p-2.5 whitespace-nowrap" style="display:none">
-                ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.loading_date_display || '-', b.loading_time) : escapeHtml(b.loading_date_display || '-')}
+                ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.loading_date_display || '-', b.loading_time, isRush) : escapeHtml(b.loading_date_display || '-')}
             </td>
             <td data-col-key="etd" class="p-2.5 whitespace-nowrap" style="display:none">
                 ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.etd ? formatDateVN(b.etd) : '-') : escapeHtml(b.etd || '-')}
@@ -19996,10 +20004,19 @@ window.confirmDispatcherMilestone = async function(step) {
 // ---- src/app/sales/sales-lists.js ----
 let currentSalesSubTab = 'quotations';
 
-function renderTableDateTimeCell(dateStr, timeStr = '') {
+// Nhãn GẤP (chữ đỏ + icon, không viền) dưới ngày giờ ở cột Lịch Đóng; dùng chung Sales và Điều vận
+function renderRushLabel() {
+    return `<p class="text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5 mt-0.5"><i class="ph-bold ph-warning-circle"></i> GẤP</p>`;
+}
+
+function isRushBooking(b) {
+    return !!b && b.priority === 'URGENT' && b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+}
+
+function renderTableDateTimeCell(dateStr, timeStr = '', rush = false) {
     const raw = String(dateStr || '').trim();
     if (!raw || raw === '-') {
-        return `<span class="text-slate-400 text-sm font-medium">-</span>`;
+        return `<div class="flex flex-col"><span class="text-slate-400 text-sm font-medium">-</span>${rush ? renderRushLabel() : ''}</div>`;
     }
     let datePart = raw;
     let timePart = timeStr ? formatTimeString(timeStr) : '';
@@ -20015,6 +20032,7 @@ function renderTableDateTimeCell(dateStr, timeStr = '') {
                 <span>${escapeHtml(datePart)}</span>
             </p>
             ${timePart ? `<p class="text-xs text-slate-500 font-medium mt-0.5 pl-4">${escapeHtml(timePart)}</p>` : ''}
+            ${rush ? renderRushLabel() : ''}
         </div>
     `;
 }
@@ -20210,7 +20228,7 @@ function applyBookingFilters() {
 
         if (filterStatus) {
             if (filterStatus === 'URGENT') {
-                if (!b.is_urgent) return false;
+                if (!isRushBooking(b)) return false;
             } else if (filterStatus === 'DROP_HOOK') {
                 if (!b.has_drop_hook) return false;
             } else if (b.status !== filterStatus) {
@@ -20257,6 +20275,9 @@ function applyBookingFilters() {
         }
 
         if (bookingSortColumn === 'loading_date') {
+            // Mặc định (theo Lịch Đóng): booking Gấp luôn nằm trên cùng
+            const rushDiff = (isRushBooking(b) ? 1 : 0) - (isRushBooking(a) ? 1 : 0);
+            if (rushDiff) return rushDiff;
             valA = a.loading_date_iso || a.loading_date || '';
             valB = b.loading_date_iso || b.loading_date || '';
             const cmp = valA.localeCompare(valB);
@@ -20332,12 +20353,10 @@ function renderBookingsTable(bookings) {
 
     bookings.forEach((b, idx) => {
         const tr = document.createElement('tr');
-        const isRush = b.priority === 'URGENT' && b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+        const isRush = isRushBooking(b);
         tr.className = isRush
             ? 'hover:bg-rose-100/80 bg-rose-50 transition-colors'
-            : (b.is_urgent
-                ? 'hover:bg-amber-50/70 bg-amber-50/25 transition-colors'
-                : 'hover:bg-slate-50 transition-colors');
+            : 'hover:bg-slate-50 transition-colors';
         
         const statusBadge = b.status === 'PENDING_DISPATCH' 
             ? '<span class="text-xs font-semibold text-amber-700 whitespace-nowrap">Chờ điều xe</span>'
@@ -20346,12 +20365,6 @@ function renderBookingsTable(bookings) {
             : b.status === 'COMPLETED'
             ? '<span class="text-xs font-semibold text-emerald-700 whitespace-nowrap">Đã đủ cont</span>'
             : '<span class="text-xs font-semibold text-rose-700 whitespace-nowrap">Đã hủy</span>';
-
-        const urgentBadge = (b.is_urgent || isRush) ? `
-            <span class="ml-1 text-[11px] font-bold text-rose-700 uppercase inline-flex items-center gap-0.5">
-                <i class="ph-bold ph-warning-circle"></i> GẤP
-            </span>
-        ` : '';
 
         const dropHookBadge = b.has_drop_hook ? `
             <span class="ml-1 text-[11px] font-bold text-amber-700 uppercase inline-flex items-center gap-0.5" title="Có ${b.drop_hook_count} cont chạy chế độ cắt kéo (đổi tài)">
@@ -20373,12 +20386,11 @@ function renderBookingsTable(bookings) {
             <td data-col-key="booking_code" class="p-3.5 whitespace-nowrap">
                 <div class="flex items-center flex-wrap gap-1">
                     <span class="font-bold text-slate-900 font-heading font-mono text-sm">${escapeHtml(formatCodeCompact(b.booking_code))}</span>
-                    ${urgentBadge}
                     ${dropHookBadge}
                 </div>
             </td>
             <td data-col-key="loading_date" class="p-3.5 whitespace-nowrap">
-                ${renderTableDateTimeCell(b.loading_date, b.loading_time)}
+                ${renderTableDateTimeCell(b.loading_date, b.loading_time, isRush)}
             </td>
             <td data-col-key="customer_service" class="p-3.5">
                 <p class="font-bold text-slate-900 text-sm truncate max-w-[200px]" title="${escapeHtml(b.customer)}">${escapeHtml(b.customer)}</p>
@@ -32419,11 +32431,11 @@ async function printDriverAdvanceVoucher(advanceId) {
         const data = await res.json();
         const adv = data.advance;
 
-        const company = window.SYSTEM_COMPANY || {};
-        const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-        const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
-        const compTax = company.tax_code || '0318000000';
-        const compPhone = company.phone || '0900.000.000';
+        const company = getSystemCompanyProfile();
+        const compName = (company.company_name || '').toUpperCase();
+        const compAddress = company.address || '';
+        const compTax = company.tax_code || '';
+        const compPhone = company.phone || '';
 
         const printWindow = window.open('', '_blank', 'width=900,height=800');
         if (!printWindow) {
@@ -32829,11 +32841,11 @@ async function printDispatcherFundVoucher(fundId) {
         const data = await res.json();
         const fund = data.fund;
 
-        const company = window.SYSTEM_COMPANY || {};
-        const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-        const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
-        const compTax = company.tax_code || '0318000000';
-        const compPhone = company.phone || '0900.000.000';
+        const company = getSystemCompanyProfile();
+        const compName = (company.company_name || '').toUpperCase();
+        const compAddress = company.address || '';
+        const compTax = company.tax_code || '';
+        const compPhone = company.phone || '';
 
         const printWindow = window.open('', '_blank', 'width=900,height=800');
         if (!printWindow) {
@@ -32979,9 +32991,9 @@ function printSettlementAdvanceVoucher() {
     const actualSpent = document.getElementById('settle-adv-actual-spent')?.value || adv.actual_spent || 0;
     const notes = document.getElementById('settle-adv-notes')?.value || adv.settlement_notes || '';
 
-    const company = window.SYSTEM_COMPANY || {};
-    const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-    const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
+    const company = getSystemCompanyProfile();
+    const compName = (company.company_name || '').toUpperCase();
+    const compAddress = company.address || '';
 
     const printWindow = window.open('', '_blank', 'width=900,height=800');
     if (!printWindow) {
@@ -36578,9 +36590,9 @@ function printSubcontractorVoucher(tripId = null) {
         : activeSubcontractorTrip;
     if (!trip) return;
 
-    const company = window.SYSTEM_COMPANY || {};
-    const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-    const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
+    const company = getSystemCompanyProfile();
+    const compName = (company.company_name || '').toUpperCase();
+    const compAddress = company.address || '';
 
     const printWindow = window.open('', '_blank', 'width=900,height=800');
     if (!printWindow) {
@@ -50421,13 +50433,13 @@ function renderCustomerFreightStatementUI(data) {
     const period = data.period || {};
 
     const elCompName = document.getElementById('cfs-view-comp-name');
-    if (elCompName) elCompName.innerText = comp.company_name || 'CÔNG TY TNHH DỊCH VỤ GIAO NHẬN VẬN TẢI TRIỂN VÕ';
+    if (elCompName) elCompName.innerText = comp.company_name || '';
 
     const elCompAddress = document.getElementById('cfs-view-comp-address');
     if (elCompAddress) elCompAddress.innerText = `ĐỊA CHỈ: ${comp.address || ''}`;
 
     const elCompTax = document.getElementById('cfs-view-comp-tax');
-    if (elCompTax) elCompTax.innerText = `MST: ${comp.tax_code || '0315001374'}`;
+    if (elCompTax) elCompTax.innerText = `MST: ${comp.tax_code || ''}`;
 
     const elPeriodCode = document.getElementById('cfs-view-period-code');
     if (elPeriodCode) elPeriodCode.innerText = `THÁNG ${period.month || ''}/${period.year || ''}`;
@@ -50442,7 +50454,7 @@ function renderCustomerFreightStatementUI(data) {
     if (elSignCust) elSignCust.innerText = `ĐẠI DIỆN ${(cust.name || cust.short_name || 'KHÁCH HÀNG').toUpperCase()}`;
 
     const elSignComp = document.getElementById('cfs-sign-company-title');
-    if (elSignComp) elSignComp.innerText = comp.company_name || 'CÔNG TY TNHH DỊCH VỤ GIAO NHẬN VẬN TẢI TRIỂN VÕ';
+    if (elSignComp) elSignComp.innerText = comp.company_name || '';
 
     const elRepName = document.getElementById('cfs-sign-representative-name');
     if (elRepName) elRepName.innerText = comp.representative_name || '';
@@ -53409,7 +53421,7 @@ function printCurrentTaskSlip() {
             <table class="header-table">
                 <tr>
                     <td>
-                        <div class="company-title">CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH</div>
+                        <div class="company-title">${escapeHtml(getSystemCompanyProfile().company_name || '')}</div>
                         <div style="font-size: 11px; color: #64748b;">Hệ sinh thái Quản trị Vận tải & Chuỗi cung ứng Giải Pháp Xanh Logistics</div>
                     </td>
                     <td style="text-align: right; font-size: 11px; color: #64748b;">

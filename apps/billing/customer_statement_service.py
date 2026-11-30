@@ -99,17 +99,18 @@ def vietnamese_number_to_words(n):
 
 def get_system_company_info():
     """
-    Lấy thông tin pháp nhân công ty Triển Võ để in trên header Bảng Kê.
+    Lấy thông tin pháp nhân công ty (hồ sơ công ty đã khai báo: Giải Pháp Xanh) để in trên header Bảng Kê.
+    Không có giá trị dự phòng của công ty khác: thiếu trường nào thì để trống.
     """
-    co = CompanyProfile.objects.filter(is_deleted=False).first()
+    co = CompanyProfile.get_default_company()
     return {
-        'company_name': (co.company_name if co and co.company_name else 'CÔNG TY TNHH DỊCH VỤ GIAO NHẬN VẬN TẢI TRIỂN VÕ').upper(),
-        'address': (co.address if co and co.address else 'Số 44B/1 Trần Quang Khải, Khu phố 9, Phường Tân Định, Thành phố Hồ Chí Minh, Việt Nam'),
-        'tax_code': (co.tax_code if co and co.tax_code else '0315001374'),
-        'phone': (co.phone if co and co.phone else '—'),
-        'email': (co.email if co and co.email else '—'),
-        'representative_name': (co.representative_name if co and co.representative_name else ''),
-        'representative_role': (co.representative_role if co and co.representative_role else 'Giám Đốc')
+        'company_name': (co.company_name or '').upper(),
+        'address': co.address or '',
+        'tax_code': co.tax_code or '',
+        'phone': co.phone or '—',
+        'email': co.email or '—',
+        'representative_name': co.representative_name or '',
+        'representative_role': co.representative_role or 'Giám Đốc',
     }
 
 

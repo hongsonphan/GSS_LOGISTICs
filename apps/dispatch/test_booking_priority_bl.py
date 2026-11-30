@@ -59,6 +59,14 @@ class BookingPriorityBlTests(TestCase):
         self.assertTrue(by['URG1']['is_urgent'])
         self.assertEqual(by['URG1']['urgent_reason'], 'Khách báo gấp')
         self.assertEqual(by['NOR1']['priority'], 'NORMAL')
+        # không còn cờ gấp tự động: booking thường, chờ điều xe, đóng hàng hôm nay vẫn không Gấp
+        self.assertFalse(by['NOR1']['is_urgent'])
+        self.assertEqual(rows[0]['booking_number'], 'URG1')  # Gấp lên đầu
+        # thẻ Số đơn gấp đếm theo Tình trạng
+        self.assertEqual(self.api.get('/api/sales/').json()['overview_metrics']['urgent_bookings'], 1)
+        # booking Gấp đã hủy không tính
+        BookingOrder.objects.filter(booking_number='URG1').update(status=BookingStatus.CANCELLED)
+        self.assertEqual(self.api.get('/api/sales/').json()['overview_metrics']['urgent_bookings'], 0)
 
     def test_priority_bad_value_gss(self):
         self.assertEqual(self.api.post('/api/gss/bookings/', self.gss(priority='X'), format='json').status_code, 400)

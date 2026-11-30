@@ -7,9 +7,9 @@ function printSettlementAdvanceVoucher() {
     const actualSpent = document.getElementById('settle-adv-actual-spent')?.value || adv.actual_spent || 0;
     const notes = document.getElementById('settle-adv-notes')?.value || adv.settlement_notes || '';
 
-    const company = window.SYSTEM_COMPANY || {};
-    const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-    const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
+    const company = getSystemCompanyProfile();
+    const compName = (company.company_name || '').toUpperCase();
+    const compAddress = company.address || '';
 
     const printWindow = window.open('', '_blank', 'width=900,height=800');
     if (!printWindow) {

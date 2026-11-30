@@ -251,11 +251,11 @@ async function printDispatcherFundVoucher(fundId) {
         const data = await res.json();
         const fund = data.fund;
 
-        const company = window.SYSTEM_COMPANY || {};
-        const compName = company.name || 'CÔNG TY TNHH CUNG ỨNG GIẢI PHÁP XANH';
-        const compAddress = company.address || 'Hồ Chí Minh, Việt Nam';
-        const compTax = company.tax_code || '0318000000';
-        const compPhone = company.phone || '0900.000.000';
+        const company = getSystemCompanyProfile();
+        const compName = (company.company_name || '').toUpperCase();
+        const compAddress = company.address || '';
+        const compTax = company.tax_code || '';
+        const compPhone = company.phone || '';
 
         const printWindow = window.open('', '_blank', 'width=900,height=800');
         if (!printWindow) {

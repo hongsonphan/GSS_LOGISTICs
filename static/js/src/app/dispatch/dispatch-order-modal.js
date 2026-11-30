@@ -990,6 +990,11 @@ function renderDispatchOrdersTable() {
     }
 
     // 4. Sắp xếp (Sorting)
+    // Booking Gấp luôn lên đầu (sắp xếp ổn định: giữ nguyên thứ tự trong từng nhóm)
+    const rushFirst = () => {
+        if (typeof isRushBooking !== 'function') return;
+        filtered = filtered.map((b, i) => [b, i]).sort((x, y) => ((isRushBooking(y[0]) ? 1 : 0) - (isRushBooking(x[0]) ? 1 : 0)) || (x[1] - y[1])).map(p => p[0]);
+    };
     if (dispatchOrdersSortColumn) {
         const dir = (dispatchOrdersSortDirection === 'asc') ? 1 : -1;
         filtered.sort((a, b) => {
@@ -1009,6 +1014,8 @@ function renderDispatchOrdersTable() {
             return va.localeCompare(vb, 'vi') * dir;
         });
     }
+
+    if (!dispatchOrdersSortColumn || dispatchOrdersSortColumn === 'id' || dispatchOrdersSortColumn === 'loading_date') rushFirst();
 
     // Cập nhật số lượng hiển thị trên cột filter
     const elFilteredCount = document.getElementById('dispatch-orders-filtered-count');
@@ -1100,8 +1107,9 @@ function renderDispatchOrdersTable() {
             statusBadgeHtml = `<span class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200"><i class="ph-bold ph-clock"></i> Chờ phân bổ</span>`;
         }
 
+        const isRush = typeof isRushBooking === 'function' && isRushBooking(b);
         html += `
-        <tr class="hover:bg-teal-50/40 transition-colors">
+        <tr class="${isRush ? 'bg-rose-50 hover:bg-rose-100/80' : 'hover:bg-teal-50/40'} transition-colors">
             <td data-col-key="stt" class="p-2.5 text-center text-slate-400 font-mono text-[11px]">${idx + 1}</td>
             <td data-col-key="dispatch_code" class="p-2.5">
                 <strong class="${codeColor} font-bold font-mono text-xs">${codeDisplay}</strong>
@@ -1118,7 +1126,7 @@ function renderDispatchOrdersTable() {
                 ${statusBadgeHtml}
             </td>
             <td data-col-key="loading_date" class="p-2.5 whitespace-nowrap" style="display:none">
-                ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.loading_date_display || '-', b.loading_time) : escapeHtml(b.loading_date_display || '-')}
+                ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.loading_date_display || '-', b.loading_time, isRush) : escapeHtml(b.loading_date_display || '-')}
             </td>
             <td data-col-key="etd" class="p-2.5 whitespace-nowrap" style="display:none">
                 ${typeof renderTableDateTimeCell === 'function' ? renderTableDateTimeCell(b.etd ? formatDateVN(b.etd) : '-') : escapeHtml(b.etd || '-')}

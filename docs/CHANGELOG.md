@@ -3,6 +3,20 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-11-30 (c) – Bản in lấy đúng thông tin công ty đã khai báo
+
+### Fixed
+- **Bảng kê vận chuyển tháng** (xem/in/Excel) không còn dùng giá trị dự phòng của công ty khác (tên, địa chỉ, MST Triển Võ, cả trong template và JS): lấy từ hồ sơ công ty đã khai báo (`CompanyProfile`).
+- Bản in biên bản hoàn ứng, quỹ điều vận, tạm ứng tài xế, quyết toán nhà xe đọc sai khóa (`company.name`) nên luôn in tên mặc định; nay lấy `getSystemCompanyProfile()`. Bỏ MST/hotline giả (`0318000000`, `0900.000.000`).
+- Phiếu giao việc (công việc) lấy tên công ty từ hồ sơ khai báo thay vì chữ cố định.
+
+## 2026-11-30 (b) – Gấp chỉ theo ô Tình trạng
+
+### Changed
+- **Bỏ cờ Gấp tự động** (trước đây tự gắn GẤP cho booking chờ điều xe hoặc đóng hàng ≤ 48h). Nay chỉ booking có Tình trạng = Gấp (chưa hoàn tất/hủy) mới là Gấp.
+- Thẻ "Số đơn gấp", nhóm thống kê Đơn gấp và bộ lọc "Đơn GẤP" đếm/lọc theo Tình trạng Gấp.
+- Nhãn GẤP chuyển khỏi cột Số phiếu sang cột **Lịch Đóng** (dưới ngày giờ, chữ đỏ + icon), ở cả Sales & Booking và Điều vận (Lệnh điều độ); dòng Gấp tô đỏ nhạt và nằm trên cùng khi sắp xếp mặc định (Lịch đóng / mã); Sales còn sắp ở máy chủ. Cột Lịch Đóng của Điều vận mặc định ẩn, bật ở "Cột hiển thị" để thấy nhãn.
+
 ## 2026-11-30 – Booking: tiền tệ lô hàng, chống trùng Số B/L, tình trạng Gấp
 
 ### Added

@@ -731,13 +731,13 @@ function renderCustomerFreightStatementUI(data) {
     const period = data.period || {};
 
     const elCompName = document.getElementById('cfs-view-comp-name');
-    if (elCompName) elCompName.innerText = comp.company_name || 'CÔNG TY TNHH DỊCH VỤ GIAO NHẬN VẬN TẢI TRIỂN VÕ';
+    if (elCompName) elCompName.innerText = comp.company_name || '';
 
     const elCompAddress = document.getElementById('cfs-view-comp-address');
     if (elCompAddress) elCompAddress.innerText = `ĐỊA CHỈ: ${comp.address || ''}`;
 
     const elCompTax = document.getElementById('cfs-view-comp-tax');
-    if (elCompTax) elCompTax.innerText = `MST: ${comp.tax_code || '0315001374'}`;
+    if (elCompTax) elCompTax.innerText = `MST: ${comp.tax_code || ''}`;
 
     const elPeriodCode = document.getElementById('cfs-view-period-code');
     if (elPeriodCode) elPeriodCode.innerText = `THÁNG ${period.month || ''}/${period.year || ''}`;
@@ -752,7 +752,7 @@ function renderCustomerFreightStatementUI(data) {
     if (elSignCust) elSignCust.innerText = `ĐẠI DIỆN ${(cust.name || cust.short_name || 'KHÁCH HÀNG').toUpperCase()}`;
 
     const elSignComp = document.getElementById('cfs-sign-company-title');
-    if (elSignComp) elSignComp.innerText = comp.company_name || 'CÔNG TY TNHH DỊCH VỤ GIAO NHẬN VẬN TẢI TRIỂN VÕ';
+    if (elSignComp) elSignComp.innerText = comp.company_name || '';
 
     const elRepName = document.getElementById('cfs-sign-representative-name');
     if (elRepName) elRepName.innerText = comp.representative_name || '';
