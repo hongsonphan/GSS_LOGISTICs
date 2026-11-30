@@ -367,9 +367,9 @@ async function printDriverAdvanceVoucher(advanceId) {
 <head>
     <meta charset="UTF-8">
     <title>Phiếu Chi Tạm Ứng - ${escapeHtml(adv.code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-info { font-size: 10pt; line-height: 1.3; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f766e; }
@@ -405,7 +405,7 @@ async function printDriverAdvanceVoucher(advanceId) {
 
     <div class="header">
         <div class="company-info">
-            <div class="company-name">${escapeHtml(compName)}</div>
+            ${printLogoImg()}<div class="company-name">${escapeHtml(compName)}</div>
             <div>Địa chỉ: ${escapeHtml(compAddress)}</div>
             <div>Mã số thuế: ${escapeHtml(compTax)} | Điện thoại: ${escapeHtml(compPhone)}</div>
         </div>

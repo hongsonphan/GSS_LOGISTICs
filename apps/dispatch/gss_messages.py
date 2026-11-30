@@ -324,13 +324,17 @@ def _render_pod_html(parts, ctx, name, code):
     fill = lambda html: _VAR.sub(lambda m: ctx.get(m.group(1), ''), sanitize_template_html(html))
     head, body, terms = (fill(p) for p in parts)
     title = escape(name)
+    from apps.master_data.models import CompanyProfile
+    co = CompanyProfile.get_default_company()
+    logo = escape(co.logo_url or '/static/images/gss_logo.svg')
     return (
         '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>' + title + f' {escape(code)}</title>'
-        '<style>@page{size:A4;margin:14mm}body{font:13px/1.45 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}'
+        '<link rel="stylesheet" href="/static/vendor/fonts/fonts.css"><style>@page{size:A4;margin:14mm}body{font:13px/1.45 "Plus Jakarta Sans","Be Vietnam Pro","Segoe UI",sans-serif;color:#000}'
         'table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #444;padding:5px 7px;text-align:left;vertical-align:top}'
         'th{background:#eee;width:16%}.grid th{width:auto}.sign{display:flex;justify-content:space-between;margin-top:36px;text-align:center}'
-        '.sign div{width:30%}.sign p{height:70px}@media print{.noprint{display:none}}</style></head><body>'
+        '.sign div{width:30%}.sign p{height:70px}.lh{display:flex;align-items:center;gap:12px;border-bottom:1px solid #000;padding-bottom:6px}@media print{.noprint{display:none}}</style></head><body>'
         '<p class="noprint"><button onclick="window.print()">In biên bản</button></p>'
+        f'<div class="lh"><img src="{logo}" alt="" style="height:52px;width:auto"><div><b style="text-transform:uppercase">{escape(co.company_name)}</b><br>{escape(co.address)}</div></div>'
         + head + body + terms +
         '<div class="sign"><div><b>Tài xế</b><p></p>(ký, ghi rõ họ tên)</div><div><b>Người nhận hàng</b><p></p>(ký, đóng dấu)</div>'
-        '<div><b>Điều vận</b><p></p>(ký, ghi rõ họ tên)</div></div></body></html>')
+        f'<div><b>Điều vận {escape(co.company_name)}</b><p></p>(ký, ghi rõ họ tên, đóng dấu)</div></div></body></html>')

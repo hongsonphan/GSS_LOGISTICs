@@ -94,6 +94,8 @@
 Phông: `--font-heading` Be Vietnam Pro (tiêu đề, KPI, nút chính, mã chuyến) · `--font-body` Plus Jakarta Sans (nội dung) · `--font-mono` JetBrains Mono (biển số, số cont, mã HĐĐT, số booking, số liệu bảng).
 Nhãn danh mục/tiêu đề KPI/header bảng: `uppercase tracking-wider`.
 
+**Phông và bố cục bản in (chốt 30/11/2026):** mọi bản in dùng phông giao diện (Plus Jakarta Sans, dự phòng Be Vietnam Pro, tự host `static/vendor/fonts/fonts.css`); không đặt phông khác (Calibri, Times, Arial) trong bản in. Cửa sổ/iframe in dựng riêng phải nhúng `printFontLink()` (JS) hoặc `<link>` tới `fonts.css` (máy chủ) và chờ `document.fonts.ready` trước khi `print()`; phiếu in thẳng từ giao diện đã được `@media print` trong `main.css` ép phông này. Nút In ưu tiên in ngay trong trang (iframe ẩn), không mở tab trống. Đầu trang bản in có logo + tên/địa chỉ/MST công ty lấy từ hồ sơ khai báo (`printLogoImg()`, `getSystemCompanyProfile()`), không chữ cố định; cuối trang có khu vực ký gồm bên đối tác và đại diện Giải Pháp Xanh. Excel mẫu vẫn Calibri.
+
 ### 2.4 Số, tiền, ngày
 
 - Phân cách hàng nghìn bằng dấu chấm: `1.548.000 đ`; hàm chuẩn `new Intl.NumberFormat('vi-VN').format(n) + ' đ'`.

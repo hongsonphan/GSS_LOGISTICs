@@ -608,9 +608,9 @@ function printSettleVoucher() {
     const createdText = m ? `Ngày ${m[1]} tháng ${m[2]} năm ${m[3]}` : '';
     const w = window.open('', '_blank');
     if (!w) { showToast('warning', 'Trình duyệt đang chặn cửa sổ in', 'Không thể in'); return; }
-    w.document.write(`<html><head><title>${escapeHtml(v.code)}</title><style>
+    w.document.write(`<html><head><title>${escapeHtml(v.code)}</title>${printFontLink()}<style>
         @page{size:A4 landscape;margin:10mm}
-        body{font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif;font-size:12px;padding:8px}table{width:100%;border-collapse:collapse}
+        body{font-family:"Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif;font-size:12px;padding:8px}table{width:100%;border-collapse:collapse}
         th,td{border:1px solid #94a3b8;padding:4px 6px;vertical-align:top}th{background:#f1f5f9}.r{text-align:right}
         .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid #94a3b8;padding-bottom:8px;margin-bottom:8px}
         .head img{height:52px;width:auto}.head .co{font-size:12px}.head .co b{font-size:13px;text-transform:uppercase}

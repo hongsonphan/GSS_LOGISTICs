@@ -23,9 +23,9 @@ function printSettlementAdvanceVoucher() {
 <head>
     <meta charset="UTF-8">
     <title>Biên Bản Hoàn Ứng Quyết Toán - ${escapeHtml(adv.code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 15px; }
         .title { text-align: center; font-size: 18pt; font-weight: bold; text-transform: uppercase; margin: 15px 0 5px 0; }
         .sub { text-align: center; font-style: italic; font-size: 11pt; margin-bottom: 20px; }
@@ -45,6 +45,7 @@ function printSettlementAdvanceVoucher() {
 
     <div class="header">
         <div>
+            ${printLogoImg()}
             <div style="font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #047857;">${escapeHtml(compName)}</div>
             <div style="font-size: 10pt;">${escapeHtml(compAddress)}</div>
         </div>

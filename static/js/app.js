@@ -16983,6 +16983,8 @@ function toPrintTransportOrder() {
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
     const dateLine = `Ngày ${pad(now.getDate())} Tháng ${pad(now.getMonth() + 1)} Năm ${now.getFullYear()}`;
+    let logoUrl = co.logo_url || '/static/images/gss_logo.svg';
+    try { logoUrl = new URL(logoUrl, window.location.origin).href; } catch (e) { /* giữ nguyên */ }
     const rows = (data.rows || []).filter(r => !r.moved);
     const body = rows.map((r, i) => `
         <tr>
@@ -17000,9 +17002,10 @@ function toPrintTransportOrder() {
     // In ngay trên trang hiện tại bằng iframe ẩn: mở thẳng hộp thoại in của hệ điều hành, không bật cửa sổ khác
     const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <title>Danh sách xe giao hàng</title>
+${printFontLink()}
 <style>
 @page { size: A4 landscape; margin: 12mm; }
-body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 14px; color: #000; margin: 0; }
+body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 14px; color: #000; margin: 0; }
 .co { font-weight: 700; text-transform: uppercase; font-size: 14px; }
 .co-sub { font-size: 13px; }
 h1 { text-align: center; font-size: 20px; margin: 18px 0 4px; text-transform: uppercase; }
@@ -17011,15 +17014,29 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #000; padding: 6px 7px; font-size: 13.5px; }
 th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
+.head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #000; padding-bottom: 8px; }
+.logo { height: 56px; width: auto; }
+.sign { display: flex; justify-content: space-around; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
+.sign div { width: 40%; }
 </style></head><body>
-<div class="co">${toEsc(co.company_name || '')}</div>
-<div class="co-sub">${toEsc(co.address || '')}${co.tax_code ? ' · MST: ' + toEsc(co.tax_code) : ''}</div>
+<div class="head">
+    <img class="logo" src="${toEsc(logoUrl)}" alt="">
+    <div>
+        <div class="co">${toEsc(co.company_name || '')}</div>
+        <div class="co-sub">Đ/c: ${toEsc(co.address || '')}</div>
+        <div class="co-sub">${[co.tax_code ? 'MST: ' + toEsc(co.tax_code) : '', co.phone ? 'Hotline: ' + toEsc(co.phone) : '', (co.email && co.email !== '—') ? 'Email: ' + toEsc(co.email) : ''].filter(Boolean).join(' • ')}</div>
+    </div>
+</div>
 <h1>Danh sách xe giao hàng${customer ? ' ' + toEsc(customer) : ''}</h1>
 <div class="date">${dateLine}</div>
 <table>
 <thead><tr><th>STT</th><th>Số Cont</th><th>Loại Cont</th><th>Seal</th><th>Số Xe</th><th>Tên Tài xế</th><th>Số điện thoại</th><th>Số Căn cước</th><th>Ghi chú</th></tr></thead>
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
+<div class="sign">
+    <div><b>ĐẠI DIỆN NHÀ XE</b><br>${toEsc(data.subcontractor || '')}<br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+</div>
 </body></html>`;
 
     const old = document.getElementById('to-print-frame');
@@ -17031,7 +17048,8 @@ td.c { text-align: center; }
     frame.onload = () => {
         const win = frame.contentWindow;
         win.focus();
-        win.print();
+        const go = () => win.print();
+        (win.document.fonts && win.document.fonts.ready ? win.document.fonts.ready : Promise.resolve()).then(go, go);
         setTimeout(() => frame.remove(), 60000);
     };
     frame.srcdoc = html;
@@ -28629,7 +28647,7 @@ async function openDirectPrintBooking(bookingId) {
             <head>
                 <meta charset="utf-8">
                 <title>Phiếu Tiếp Nhận Booking - ${b.booking_code || ('BK-' + b.id)}</title>
-                <style>
+                ${printFontLink()}<style>
                     @page { 
                         size: A4 portrait; 
                         margin: 15mm 18mm 15mm 18mm; 
@@ -28642,7 +28660,7 @@ async function openDirectPrintBooking(bookingId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
+                        font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -28744,7 +28762,7 @@ async function openDirectPrintBooking(bookingId) {
                 <div class="print-sheet">
                     <div class="header">
                         <div>
-                            <div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name}</div>
+                            ${printLogoImg()}<div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name}</div>
                             <div style="font-size: 11.5px; color: #475569; margin-top: 3px;">Đ/c: ${co.address || '—'} • Hotline: ${co.phone || '—'}${co.tax_code ? ` • MST: ${co.tax_code}` : ''}</div>
                         </div>
                         <div style="text-align: right;">
@@ -30378,7 +30396,7 @@ async function openDirectPrintEmployee(empId) {
             <head>
                 <meta charset="utf-8">
                 <title>Hồ Sơ Nhân Sự - ${emp.full_name}</title>
-                <style>
+                ${printFontLink()}<style>
                     @page { 
                         size: A4 portrait; 
                         margin: 15mm 18mm 15mm 18mm; 
@@ -30391,7 +30409,7 @@ async function openDirectPrintEmployee(empId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
+                        font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -30493,7 +30511,7 @@ async function openDirectPrintEmployee(empId) {
                 <div class="print-sheet">
                     <div class="header">
                         <div>
-                            <div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG HÀNH CHÍNH NHÂN SỰ</div>
+                            ${printLogoImg()}<div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG HÀNH CHÍNH NHÂN SỰ</div>
                             <div style="font-size: 11.5px; color: #475569; margin-top: 3px;">Hotline: ${co.phone || '—'} • Đ/c: ${co.address || '—'}</div>
                         </div>
                         <div style="text-align: right;">
@@ -32513,9 +32531,9 @@ async function printDriverAdvanceVoucher(advanceId) {
 <head>
     <meta charset="UTF-8">
     <title>Phiếu Chi Tạm Ứng - ${escapeHtml(adv.code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-info { font-size: 10pt; line-height: 1.3; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f766e; }
@@ -32551,7 +32569,7 @@ async function printDriverAdvanceVoucher(advanceId) {
 
     <div class="header">
         <div class="company-info">
-            <div class="company-name">${escapeHtml(compName)}</div>
+            ${printLogoImg()}<div class="company-name">${escapeHtml(compName)}</div>
             <div>Địa chỉ: ${escapeHtml(compAddress)}</div>
             <div>Mã số thuế: ${escapeHtml(compTax)} | Điện thoại: ${escapeHtml(compPhone)}</div>
         </div>
@@ -32923,9 +32941,9 @@ async function printDispatcherFundVoucher(fundId) {
 <head>
     <meta charset="UTF-8">
     <title>Phiếu Xuất Quỹ Tạm Ứng Điều Vận - ${escapeHtml(fund.code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-info { font-size: 10pt; line-height: 1.3; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #3730a3; }
@@ -32960,7 +32978,7 @@ async function printDispatcherFundVoucher(fundId) {
 
     <div class="header">
         <div class="company-info">
-            <div class="company-name">${escapeHtml(compName)}</div>
+            ${printLogoImg()}<div class="company-name">${escapeHtml(compName)}</div>
             <div>Địa chỉ: ${escapeHtml(compAddress)}</div>
             <div>Mã số thuế: ${escapeHtml(compTax)} | Điện thoại: ${escapeHtml(compPhone)}</div>
         </div>
@@ -33071,9 +33089,9 @@ function printSettlementAdvanceVoucher() {
 <head>
     <meta charset="UTF-8">
     <title>Biên Bản Hoàn Ứng Quyết Toán - ${escapeHtml(adv.code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 15px; }
         .title { text-align: center; font-size: 18pt; font-weight: bold; text-transform: uppercase; margin: 15px 0 5px 0; }
         .sub { text-align: center; font-style: italic; font-size: 11pt; margin-bottom: 20px; }
@@ -33093,6 +33111,7 @@ function printSettlementAdvanceVoucher() {
 
     <div class="header">
         <div>
+            ${printLogoImg()}
             <div style="font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #047857;">${escapeHtml(compName)}</div>
             <div style="font-size: 10pt;">${escapeHtml(compAddress)}</div>
         </div>
@@ -34398,9 +34417,9 @@ function printSettleVoucher() {
     const createdText = m ? `Ngày ${m[1]} tháng ${m[2]} năm ${m[3]}` : '';
     const w = window.open('', '_blank');
     if (!w) { showToast('warning', 'Trình duyệt đang chặn cửa sổ in', 'Không thể in'); return; }
-    w.document.write(`<html><head><title>${escapeHtml(v.code)}</title><style>
+    w.document.write(`<html><head><title>${escapeHtml(v.code)}</title>${printFontLink()}<style>
         @page{size:A4 landscape;margin:10mm}
-        body{font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif;font-size:12px;padding:8px}table{width:100%;border-collapse:collapse}
+        body{font-family:"Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif;font-size:12px;padding:8px}table{width:100%;border-collapse:collapse}
         th,td{border:1px solid #94a3b8;padding:4px 6px;vertical-align:top}th{background:#f1f5f9}.r{text-align:right}
         .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid #94a3b8;padding-bottom:8px;margin-bottom:8px}
         .head img{height:52px;width:auto}.head .co{font-size:12px}.head .co b{font-size:13px;text-transform:uppercase}
@@ -36670,9 +36689,9 @@ function printSubcontractorVoucher(tripId = null) {
 <head>
     <meta charset="UTF-8">
     <title>Bảng Kê Quyết Toán Cước Xe Bạn - ${escapeHtml(trip.trip_code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f172a; }
         .title-box { text-align: center; margin: 15px 0 20px 0; }
@@ -36696,7 +36715,7 @@ function printSubcontractorVoucher(tripId = null) {
 
     <div class="header">
         <div>
-            <div class="company-name">${escapeHtml(compName)}</div>
+            ${printLogoImg()}<div class="company-name">${escapeHtml(compName)}</div>
             <div style="font-size: 10pt;">${escapeHtml(compAddress)}</div>
         </div>
         <div style="text-align: right; font-size: 10pt;">
@@ -41886,6 +41905,21 @@ function getSystemCompanyProfile() {
     };
 }
 window.getSystemCompanyProfile = getSystemCompanyProfile;
+
+// Logo công ty (hồ sơ khai báo) cho tiêu đề bản in dựng riêng; float trái để chữ công ty nằm bên phải logo
+function printLogoImg(heightPx = 48) {
+    let url = getSystemCompanyProfile().logo_url || '/static/images/gss_logo.svg';
+    if (url.endsWith('/logo.png')) url = '/static/images/gss_logo.svg';
+    try { url = new URL(url, window.location.origin).href; } catch (e) { /* giữ nguyên */ }
+    return `<img src="${url}" alt="" style="height:${heightPx}px;width:auto;float:left;margin-right:12px">`;
+}
+window.printLogoImg = printLogoImg;
+
+// Phông bản in = phông giao diện (Plus Jakarta Sans / Be Vietnam Pro, tự host); nhúng vào đầu cửa sổ in dựng riêng
+function printFontLink() {
+    return `<link rel="stylesheet" href="${window.location.origin}/static/vendor/fonts/fonts.css">`;
+}
+window.printFontLink = printFontLink;
 
 function syncCompanyProfileToPrintForms() {
     const co = getSystemCompanyProfile();
@@ -51648,7 +51682,7 @@ async function openDirectPrintCustoms(customsId) {
             <head>
                 <meta charset="utf-8">
                 <title>Tờ Khai Hải Quan - ${item.declaration_number}</title>
-                <style>
+                ${printFontLink()}<style>
                     @page { 
                         size: A4 portrait; 
                         margin: 15mm 18mm 15mm 18mm; 
@@ -51661,7 +51695,7 @@ async function openDirectPrintCustoms(customsId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
+                        font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -51763,7 +51797,7 @@ async function openDirectPrintCustoms(customsId) {
                 <div class="print-sheet">
                     <div class="header">
                         <div>
-                            <div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG THỦ TỤC HẢI QUAN</div>
+                            ${printLogoImg()}<div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG THỦ TỤC HẢI QUAN</div>
                             <div style="font-size: 11.5px; color: #475569; margin-top: 3px;">Hotline thông quan: ${co.phone || '—'} • Đ/c: ${co.address || '—'} • Cổng kết nối VNACCS/VCIS EDI Gateway</div>
                         </div>
                         <div style="text-align: right;">
@@ -53461,9 +53495,9 @@ function printCurrentTaskSlip() {
         <head>
             <meta charset="utf-8">
             <title>Phiếu Giao Việc - ${formatTaskCode(t.code)}</title>
-            <style>
+            ${printFontLink()}<style>
                 @page { size: A4 portrait; margin: 15mm 20mm; }
-                body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+                body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
                 .header-table { width: 100%; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
                 .company-title { font-size: 16px; font-weight: 900; color: #0f766e; text-transform: uppercase; }
                 .doc-title { font-size: 20px; font-weight: 900; text-align: center; text-transform: uppercase; margin: 16px 0 6px 0; color: #0f172a; }
@@ -53485,7 +53519,7 @@ function printCurrentTaskSlip() {
             <table class="header-table">
                 <tr>
                     <td>
-                        <div class="company-title">${escapeHtml(getSystemCompanyProfile().company_name || '')}</div>
+                        ${printLogoImg()}<div class="company-title">${escapeHtml(getSystemCompanyProfile().company_name || '')}</div>
                         <div style="font-size: 11px; color: #64748b;">Hệ sinh thái Quản trị Vận tải & Chuỗi cung ứng Giải Pháp Xanh Logistics</div>
                     </td>
                     <td style="text-align: right; font-size: 11px; color: #64748b;">

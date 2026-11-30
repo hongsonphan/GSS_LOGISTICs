@@ -3391,8 +3391,9 @@
 <head>
   <meta charset="UTF-8">
   <title>Phiếu Chuyến Xe - ${escapeHtml(cur.trip_code || ('Dòng #' + lineNo))}</title>
+  <link rel="stylesheet" href="${location.origin}/static/vendor/fonts/fonts.css">
   <style>
-    body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; padding: 24px; color: #0f172a; font-size: 13px; line-height: 1.45; }
+    body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; padding: 24px; color: #0f172a; font-size: 13px; line-height: 1.45; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
     .logo-box h2 { margin: 0 0 4px; color: #0f766e; font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
     .logo-box div { font-size: 12px; color: #64748b; }
@@ -3413,6 +3414,7 @@
 <body>
   <div class="header">
     <div class="logo-box">
+      <img src="${location.origin}/static/images/gss_logo.svg" alt="" style="height:44px;width:auto;float:left;margin-right:12px">
       <h2>${escapeHtml((state && state.company_name) || 'GIẢI PHÁP XANH').toUpperCase()} - PHIẾU ĐIỀU XE</h2>
       <div>Đơn hàng: <strong>${escapeHtml(b.code || '--')}</strong> · B/L: <strong>${escapeHtml(b.bl_number || b.booking_number || '--')}</strong> · Nhà xe: <strong>${escapeHtml(state.subcontractor || '')}</strong></div>
     </div>

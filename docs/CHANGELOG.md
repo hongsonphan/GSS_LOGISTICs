@@ -3,6 +3,21 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-11-30 (g) – Phông bản in = phông giao diện (như Báo giá)
+
+### Changed
+- Thay Calibri bằng phông giao diện **Plus Jakarta Sans / Be Vietnam Pro** (tự host `static/vendor/fonts/fonts.css`) cho mọi bản in: cửa sổ in dựng riêng nhúng file font; bản in từ máy chủ (tem, lệnh điều vận, bảng gửi kho, POD) cũng nhúng; phiếu in từ giao diện ép phông này qua `@media print` (cả phần `font-sans`, `.bim-table`).
+- In tự chờ font tải xong (`document.fonts.ready`) rồi mới mở hộp thoại in. Excel mẫu vẫn Calibri.
+
+## 2026-11-30 (f) – Logo và khu vực ký đại diện Giải Pháp Xanh trên bản in
+
+### Changed
+- Danh sách xe giao hàng (Lệnh Vận Chuyển): thêm logo, thông tin công ty (Đ/c, MST, hotline, email) và khu vực ký (đại diện nhà xe | Giải Pháp Xanh).
+- Thêm logo công ty (hồ sơ khai báo) vào đầu trang: biên bản hoàn ứng, quỹ điều vận, tạm ứng tài xế, quyết toán nhà xe, tờ khai hải quan, hồ sơ nhân sự, phiếu booking, phiếu giao việc, phiếu điều xe ở cổng nhà xe, biên bản POD.
+- Bản in phía máy chủ chưa có: lệnh điều vận và bảng gửi kho thêm logo + khu vực ký; biên bản POD ghi rõ "Điều vận [tên công ty]" ở ô ký của công ty. Hàm dùng chung: `printLogoImg()` (JS), `_letterhead_html`/`_sign_html` (`apps/gss/journey.py`).
+- Bản in nào đã có logo/khu vực ký (báo giá, phiếu thu chi, bảng kê khách hàng, bảng kê quyết toán) giữ nguyên.
+- Khi in từ giao diện, ép phông Calibri cho cả phần dùng `font-sans`/bảng `.bim-table` (chừa icon Phosphor).
+
 ## 2026-11-30 (e) – Thống nhất phông chữ bản in (Calibri)
 
 ### Changed

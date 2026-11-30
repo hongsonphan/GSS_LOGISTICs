@@ -621,9 +621,9 @@ function printSubcontractorVoucher(tripId = null) {
 <head>
     <meta charset="UTF-8">
     <title>Bảng Kê Quyết Toán Cước Xe Bạn - ${escapeHtml(trip.trip_code)}</title>
-    <style>
+    ${printFontLink()}<style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f172a; }
         .title-box { text-align: center; margin: 15px 0 20px 0; }
@@ -647,7 +647,7 @@ function printSubcontractorVoucher(tripId = null) {
 
     <div class="header">
         <div>
-            <div class="company-name">${escapeHtml(compName)}</div>
+            ${printLogoImg()}<div class="company-name">${escapeHtml(compName)}</div>
             <div style="font-size: 10pt;">${escapeHtml(compAddress)}</div>
         </div>
         <div style="text-align: right; font-size: 10pt;">

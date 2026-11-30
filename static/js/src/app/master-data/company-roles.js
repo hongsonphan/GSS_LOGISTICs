@@ -25,6 +25,21 @@ function getSystemCompanyProfile() {
 }
 window.getSystemCompanyProfile = getSystemCompanyProfile;
 
+// Logo công ty (hồ sơ khai báo) cho tiêu đề bản in dựng riêng; float trái để chữ công ty nằm bên phải logo
+function printLogoImg(heightPx = 48) {
+    let url = getSystemCompanyProfile().logo_url || '/static/images/gss_logo.svg';
+    if (url.endsWith('/logo.png')) url = '/static/images/gss_logo.svg';
+    try { url = new URL(url, window.location.origin).href; } catch (e) { /* giữ nguyên */ }
+    return `<img src="${url}" alt="" style="height:${heightPx}px;width:auto;float:left;margin-right:12px">`;
+}
+window.printLogoImg = printLogoImg;
+
+// Phông bản in = phông giao diện (Plus Jakarta Sans / Be Vietnam Pro, tự host); nhúng vào đầu cửa sổ in dựng riêng
+function printFontLink() {
+    return `<link rel="stylesheet" href="${window.location.origin}/static/vendor/fonts/fonts.css">`;
+}
+window.printFontLink = printFontLink;
+
 function syncCompanyProfileToPrintForms() {
     const co = getSystemCompanyProfile();
 

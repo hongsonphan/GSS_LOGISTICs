@@ -132,6 +132,27 @@ def auto_delivery_note_for_trip(trip):
     return create_delivery_note(booking, stop['key'], user=None)
 
 
+def _letterhead_html(co):
+    """Đầu trang bản in: logo + tên, địa chỉ, MST, hotline của công ty (hồ sơ khai báo)."""
+    e = escape
+    logo = co.logo_url or '/static/images/gss_logo.svg'
+    info = ' • '.join(x for x in (f'MST: {e(co.tax_code)}' if co.tax_code else '', f'Hotline: {e(co.phone)}' if co.phone else '',
+                                  f'Email: {e(co.email)}' if co.email else '') if x)
+    return (f'<div class="lh"><img src="{e(logo)}" alt="" style="height:52px;width:auto">'
+            f'<div><b style="text-transform:uppercase">{e(co.company_name)}</b><br>{e(co.address)}<br>{info}</div></div>')
+
+
+def _sign_html(co, left_title='NGƯỜI NHẬN / XÁC NHẬN'):
+    """Khu vực ký: bên đối tác và đại diện công ty (Giải Pháp Xanh)."""
+    e = escape
+    return ('<div class="sg" style="display:flex;justify-content:space-around;text-align:center;margin-top:24px;min-height:110px;page-break-inside:avoid">'
+            f'<div style="width:40%"><b>{e(left_title)}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>'
+            f'<div style="width:40%"><b style="text-transform:uppercase">{e(co.company_name)}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div></div>')
+
+
+_LH_CSS = '.lh{display:flex;align-items:center;gap:12px;border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:8px}'
+
+
 def dispatch_order_html(booking, vendor=None):
     """Lệnh điều vận tổng (mọi nhà xe) hoặc chi tiết của một nhà xe. Không có giá cước."""
     from apps.gss import containers as cs
@@ -170,10 +191,10 @@ def dispatch_order_html(booking, vendor=None):
                         f'<td>{e(r["driver_name"])}</td><td>{e(r["driver_phone"])}</td><td>{e(r["step_label"])}</td></tr>'
                         for i, r in enumerate(rows, 1)) + '</table>')
     return ('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Lệnh điều vận ' + e(booking.booking_code) + '</title>'
-            '<style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px}'
+            '<link rel="stylesheet" href="/static/vendor/fonts/fonts.css"><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 "Plus Jakarta Sans","Be Vietnam Pro","Segoe UI",sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px}'
             'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #555;padding:4px 6px;text-align:left}'
-            'th{background:#eee}.kv th{width:12%}</style></head><body>' + head + summ + detail
-            + '<p style="margin-top:28px">Điều vận Giải Pháp Xanh (ký, ghi rõ họ tên)</p></body></html>')
+            'th{background:#eee}.kv th{width:12%}' + _LH_CSS + '</style></head><body>' + _letterhead_html(co) + head + summ + detail
+            + _sign_html(co, 'ĐẠI DIỆN NHÀ XE') + '</body></html>')
 
 
 def warehouse_tracking_html(booking, rows):
@@ -199,10 +220,10 @@ def warehouse_tracking_html(booking, rows):
     table = ('<table class="grid"><tr><th>STT</th><th>Số Cont</th><th>Số Xe</th><th>Tên Tài Xế</th><th>CCCD</th><th>Số Điện Thoại</th><th>Ghi Chú</th></tr>'
              + body + '</table>')
     return ('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Bảng gửi kho ' + e(booking.booking_code) + '</title>'
-            '<style>@page{size:A4 landscape;margin:12mm}body{font:13px/1.45 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}h1{font-size:17px;margin:0 0 4px}'
+            '<link rel="stylesheet" href="/static/vendor/fonts/fonts.css"><style>@page{size:A4 landscape;margin:12mm}body{font:13px/1.45 "Plus Jakarta Sans","Be Vietnam Pro","Segoe UI",sans-serif;color:#000}h1{font-size:17px;margin:0 0 4px}'
             'table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #555;padding:5px 7px;text-align:left}'
             'th{background:#0f766e;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.kv th{width:16%;background:#eee;color:#000}'
-            '@media print{.noprint{display:none}}</style></head><body>'
+            '@media print{.noprint{display:none}}' + _LH_CSS + '</style></head><body>'
             '<p class="noprint"><button onclick="window.print()">In / Lưu PDF</button></p>'
-            + head + table + '<p style="margin-top:26px">Điều vận Giải Pháp Xanh (ký, ghi rõ họ tên)</p>'
-            '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},300)})</script></body></html>')
+            + _letterhead_html(co) + head + table + _sign_html(co, 'ĐẠI DIỆN KHO NHẬN HÀNG') + (
+            '<script>window.addEventListener("load",function(){var go=function(){window.print()};(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(go,go)})</script></body></html>'))

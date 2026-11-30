@@ -175,9 +175,9 @@ function printCurrentTaskSlip() {
         <head>
             <meta charset="utf-8">
             <title>Phiếu Giao Việc - ${formatTaskCode(t.code)}</title>
-            <style>
+            ${printFontLink()}<style>
                 @page { size: A4 portrait; margin: 15mm 20mm; }
-                body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+                body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
                 .header-table { width: 100%; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
                 .company-title { font-size: 16px; font-weight: 900; color: #0f766e; text-transform: uppercase; }
                 .doc-title { font-size: 20px; font-weight: 900; text-align: center; text-transform: uppercase; margin: 16px 0 6px 0; color: #0f172a; }
@@ -199,7 +199,7 @@ function printCurrentTaskSlip() {
             <table class="header-table">
                 <tr>
                     <td>
-                        <div class="company-title">${escapeHtml(getSystemCompanyProfile().company_name || '')}</div>
+                        ${printLogoImg()}<div class="company-title">${escapeHtml(getSystemCompanyProfile().company_name || '')}</div>
                         <div style="font-size: 11px; color: #64748b;">Hệ sinh thái Quản trị Vận tải & Chuỗi cung ứng Giải Pháp Xanh Logistics</div>
                     </td>
                     <td style="text-align: right; font-size: 11px; color: #64748b;">

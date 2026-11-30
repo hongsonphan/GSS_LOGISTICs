@@ -508,7 +508,7 @@ async function openDirectPrintEmployee(empId) {
             <head>
                 <meta charset="utf-8">
                 <title>Hồ Sơ Nhân Sự - ${emp.full_name}</title>
-                <style>
+                ${printFontLink()}<style>
                     @page { 
                         size: A4 portrait; 
                         margin: 15mm 18mm 15mm 18mm; 
@@ -521,7 +521,7 @@ async function openDirectPrintEmployee(empId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
+                        font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -623,7 +623,7 @@ async function openDirectPrintEmployee(empId) {
                 <div class="print-sheet">
                     <div class="header">
                         <div>
-                            <div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG HÀNH CHÍNH NHÂN SỰ</div>
+                            ${printLogoImg()}<div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px;">${co.company_name} — PHÒNG HÀNH CHÍNH NHÂN SỰ</div>
                             <div style="font-size: 11.5px; color: #475569; margin-top: 3px;">Hotline: ${co.phone || '—'} • Đ/c: ${co.address || '—'}</div>
                         </div>
                         <div style="text-align: right;">

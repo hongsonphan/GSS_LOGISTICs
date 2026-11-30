@@ -445,6 +445,8 @@ function toPrintTransportOrder() {
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
     const dateLine = `Ngày ${pad(now.getDate())} Tháng ${pad(now.getMonth() + 1)} Năm ${now.getFullYear()}`;
+    let logoUrl = co.logo_url || '/static/images/gss_logo.svg';
+    try { logoUrl = new URL(logoUrl, window.location.origin).href; } catch (e) { /* giữ nguyên */ }
     const rows = (data.rows || []).filter(r => !r.moved);
     const body = rows.map((r, i) => `
         <tr>
@@ -462,9 +464,10 @@ function toPrintTransportOrder() {
     // In ngay trên trang hiện tại bằng iframe ẩn: mở thẳng hộp thoại in của hệ điều hành, không bật cửa sổ khác
     const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <title>Danh sách xe giao hàng</title>
+${printFontLink()}
 <style>
 @page { size: A4 landscape; margin: 12mm; }
-body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 14px; color: #000; margin: 0; }
+body { font-family: "Plus Jakarta Sans", "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 14px; color: #000; margin: 0; }
 .co { font-weight: 700; text-transform: uppercase; font-size: 14px; }
 .co-sub { font-size: 13px; }
 h1 { text-align: center; font-size: 20px; margin: 18px 0 4px; text-transform: uppercase; }
@@ -473,15 +476,29 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #000; padding: 6px 7px; font-size: 13.5px; }
 th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
+.head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #000; padding-bottom: 8px; }
+.logo { height: 56px; width: auto; }
+.sign { display: flex; justify-content: space-around; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
+.sign div { width: 40%; }
 </style></head><body>
-<div class="co">${toEsc(co.company_name || '')}</div>
-<div class="co-sub">${toEsc(co.address || '')}${co.tax_code ? ' · MST: ' + toEsc(co.tax_code) : ''}</div>
+<div class="head">
+    <img class="logo" src="${toEsc(logoUrl)}" alt="">
+    <div>
+        <div class="co">${toEsc(co.company_name || '')}</div>
+        <div class="co-sub">Đ/c: ${toEsc(co.address || '')}</div>
+        <div class="co-sub">${[co.tax_code ? 'MST: ' + toEsc(co.tax_code) : '', co.phone ? 'Hotline: ' + toEsc(co.phone) : '', (co.email && co.email !== '—') ? 'Email: ' + toEsc(co.email) : ''].filter(Boolean).join(' • ')}</div>
+    </div>
+</div>
 <h1>Danh sách xe giao hàng${customer ? ' ' + toEsc(customer) : ''}</h1>
 <div class="date">${dateLine}</div>
 <table>
 <thead><tr><th>STT</th><th>Số Cont</th><th>Loại Cont</th><th>Seal</th><th>Số Xe</th><th>Tên Tài xế</th><th>Số điện thoại</th><th>Số Căn cước</th><th>Ghi chú</th></tr></thead>
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
+<div class="sign">
+    <div><b>ĐẠI DIỆN NHÀ XE</b><br>${toEsc(data.subcontractor || '')}<br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+</div>
 </body></html>`;
 
     const old = document.getElementById('to-print-frame');
@@ -493,7 +510,8 @@ td.c { text-align: center; }
     frame.onload = () => {
         const win = frame.contentWindow;
         win.focus();
-        win.print();
+        const go = () => win.print();
+        (win.document.fonts && win.document.fonts.ready ? win.document.fonts.ready : Promise.resolve()).then(go, go);
         setTimeout(() => frame.remove(), 60000);
     };
     frame.srcdoc = html;

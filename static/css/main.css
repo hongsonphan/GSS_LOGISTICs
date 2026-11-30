@@ -1019,12 +1019,16 @@ div[id^="view-"] table tbody td {
 
 /* ── 8. PRINT STYLES FOR VOUCHERS, QUOTATIONS & REPORTS (CHUẨN IN WYSIWYG A4 DOANH NGHIỆP) ── */
 @media print {
-    /* Phông bản in thống nhất (Calibri) cho mọi phiếu/báo cáo in từ giao diện */
+    /* Phông bản in thống nhất = phông giao diện (Plus Jakarta Sans / Be Vietnam Pro) cho mọi phiếu/báo cáo in từ giao diện */
     :root {
-        --font-family-primary: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
-        --font-heading: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
-        --font-body: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
-        --font-mono: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+        --font-heading: 'Plus Jakarta Sans', sans-serif;
+        --font-body: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif;
+        --font-mono: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif;
+    }
+
+    /* Tailwind font-sans/font-mono và bảng .bim-table đặt phông cứng: ép lại khi in, chừa icon Phosphor */
+    body *:not(i):not([class^="ph"]):not([class*=" ph-"]):not([class*=" ph "]) {
+        font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
 
     /* 1. Reset Root & Body: Khử triệt để class="flex h-screen" của body để không còn chia cột với sidebar */
