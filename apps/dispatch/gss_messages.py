@@ -326,7 +326,7 @@ def _render_pod_html(parts, ctx, name, code):
     title = escape(name)
     return (
         '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>' + title + f' {escape(code)}</title>'
-        '<style>@page{size:A4;margin:14mm}body{font:13px/1.45 Arial,sans-serif;color:#000}'
+        '<style>@page{size:A4;margin:14mm}body{font:13px/1.45 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}'
         'table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #444;padding:5px 7px;text-align:left;vertical-align:top}'
         'th{background:#eee;width:16%}.grid th{width:auto}.sign{display:flex;justify-content:space-between;margin-top:36px;text-align:center}'
         '.sign div{width:30%}.sign p{height:70px}@media print{.noprint{display:none}}</style></head><body>'

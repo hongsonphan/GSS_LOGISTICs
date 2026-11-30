@@ -459,22 +459,18 @@ function toPrintTransportOrder() {
             <td>${toEsc(r.vendor_note || r.driver_note)}</td>
         </tr>`).join('');
 
-    const w = window.open('', '_blank', 'width=1000,height=800');
-    if (!w) {
-        alert('Trình duyệt đã chặn cửa sổ in (Pop-up). Vui lòng cho phép mở pop-up.');
-        return;
-    }
-    w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+    // In ngay trên trang hiện tại bằng iframe ẩn: mở thẳng hộp thoại in của hệ điều hành, không bật cửa sổ khác
+    const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <title>Danh sách xe giao hàng</title>
 <style>
 @page { size: A4 landscape; margin: 12mm; }
-body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 0; padding: 12px; }
-.co { font-weight: 700; text-transform: uppercase; font-size: 13px; }
-.co-sub { font-size: 12px; }
-h1 { text-align: center; font-size: 18px; margin: 18px 0 4px; text-transform: uppercase; }
+body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 14px; color: #000; margin: 0; }
+.co { font-weight: 700; text-transform: uppercase; font-size: 14px; }
+.co-sub { font-size: 13px; }
+h1 { text-align: center; font-size: 20px; margin: 18px 0 4px; text-transform: uppercase; }
 .date { text-align: center; font-style: italic; margin-bottom: 12px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #000; padding: 5px 6px; font-size: 12px; }
+th, td { border: 1px solid #000; padding: 6px 7px; font-size: 13.5px; }
 th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
 </style></head><body>
@@ -486,9 +482,22 @@ td.c { text-align: center; }
 <thead><tr><th>STT</th><th>Số Cont</th><th>Loại Cont</th><th>Seal</th><th>Số Xe</th><th>Tên Tài xế</th><th>Số điện thoại</th><th>Số Căn cước</th><th>Ghi chú</th></tr></thead>
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
-<script>window.onload = function () { window.focus(); window.print(); };<\/script>
-</body></html>`);
-    w.document.close();
+</body></html>`;
+
+    const old = document.getElementById('to-print-frame');
+    if (old) old.remove();
+    const frame = document.createElement('iframe');
+    frame.id = 'to-print-frame';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    frame.onload = () => {
+        const win = frame.contentWindow;
+        win.focus();
+        win.print();
+        setTimeout(() => frame.remove(), 60000);
+    };
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
 }
 
 function toEsc(s) {

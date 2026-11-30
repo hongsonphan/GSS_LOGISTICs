@@ -47,7 +47,7 @@ async function openDirectPrintBooking(bookingId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 

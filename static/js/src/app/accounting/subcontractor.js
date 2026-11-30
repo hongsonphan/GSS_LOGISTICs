@@ -623,7 +623,7 @@ function printSubcontractorVoucher(tripId = null) {
     <title>Bảng Kê Quyết Toán Cước Xe Bạn - ${escapeHtml(trip.trip_code)}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f172a; }
         .title-box { text-align: center; margin: 15px 0 20px 0; }

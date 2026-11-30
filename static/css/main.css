@@ -1019,6 +1019,14 @@ div[id^="view-"] table tbody td {
 
 /* ── 8. PRINT STYLES FOR VOUCHERS, QUOTATIONS & REPORTS (CHUẨN IN WYSIWYG A4 DOANH NGHIỆP) ── */
 @media print {
+    /* Phông bản in thống nhất (Calibri) cho mọi phiếu/báo cáo in từ giao diện */
+    :root {
+        --font-family-primary: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+        --font-heading: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+        --font-body: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+        --font-mono: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+    }
+
     /* 1. Reset Root & Body: Khử triệt để class="flex h-screen" của body để không còn chia cột với sidebar */
     html, body {
         width: 100% !important;

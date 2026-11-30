@@ -170,7 +170,7 @@ def dispatch_order_html(booking, vendor=None):
                         f'<td>{e(r["driver_name"])}</td><td>{e(r["driver_phone"])}</td><td>{e(r["step_label"])}</td></tr>'
                         for i, r in enumerate(rows, 1)) + '</table>')
     return ('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Lệnh điều vận ' + e(booking.booking_code) + '</title>'
-            '<style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 Arial,sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px}'
+            '<style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px}'
             'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #555;padding:4px 6px;text-align:left}'
             'th{background:#eee}.kv th{width:12%}</style></head><body>' + head + summ + detail
             + '<p style="margin-top:28px">Điều vận Giải Pháp Xanh (ký, ghi rõ họ tên)</p></body></html>')
@@ -199,7 +199,7 @@ def warehouse_tracking_html(booking, rows):
     table = ('<table class="grid"><tr><th>STT</th><th>Số Cont</th><th>Số Xe</th><th>Tên Tài Xế</th><th>CCCD</th><th>Số Điện Thoại</th><th>Ghi Chú</th></tr>'
              + body + '</table>')
     return ('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Bảng gửi kho ' + e(booking.booking_code) + '</title>'
-            '<style>@page{size:A4 landscape;margin:12mm}body{font:13px/1.45 Arial,sans-serif;color:#000}h1{font-size:17px;margin:0 0 4px}'
+            '<style>@page{size:A4 landscape;margin:12mm}body{font:13px/1.45 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#000}h1{font-size:17px;margin:0 0 4px}'
             'table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #555;padding:5px 7px;text-align:left}'
             'th{background:#0f766e;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.kv th{width:16%;background:#eee;color:#000}'
             '@media print{.noprint{display:none}}</style></head><body>'

@@ -16997,22 +16997,18 @@ function toPrintTransportOrder() {
             <td>${toEsc(r.vendor_note || r.driver_note)}</td>
         </tr>`).join('');
 
-    const w = window.open('', '_blank', 'width=1000,height=800');
-    if (!w) {
-        alert('Trình duyệt đã chặn cửa sổ in (Pop-up). Vui lòng cho phép mở pop-up.');
-        return;
-    }
-    w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+    // In ngay trên trang hiện tại bằng iframe ẩn: mở thẳng hộp thoại in của hệ điều hành, không bật cửa sổ khác
+    const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <title>Danh sách xe giao hàng</title>
 <style>
 @page { size: A4 landscape; margin: 12mm; }
-body { font-family: "Times New Roman", Times, serif; font-size: 13px; color: #000; margin: 0; padding: 12px; }
-.co { font-weight: 700; text-transform: uppercase; font-size: 13px; }
-.co-sub { font-size: 12px; }
-h1 { text-align: center; font-size: 18px; margin: 18px 0 4px; text-transform: uppercase; }
+body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 14px; color: #000; margin: 0; }
+.co { font-weight: 700; text-transform: uppercase; font-size: 14px; }
+.co-sub { font-size: 13px; }
+h1 { text-align: center; font-size: 20px; margin: 18px 0 4px; text-transform: uppercase; }
 .date { text-align: center; font-style: italic; margin-bottom: 12px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #000; padding: 5px 6px; font-size: 12px; }
+th, td { border: 1px solid #000; padding: 6px 7px; font-size: 13.5px; }
 th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
 </style></head><body>
@@ -17024,9 +17020,22 @@ td.c { text-align: center; }
 <thead><tr><th>STT</th><th>Số Cont</th><th>Loại Cont</th><th>Seal</th><th>Số Xe</th><th>Tên Tài xế</th><th>Số điện thoại</th><th>Số Căn cước</th><th>Ghi chú</th></tr></thead>
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
-<script>window.onload = function () { window.focus(); window.print(); };<\/script>
-</body></html>`);
-    w.document.close();
+</body></html>`;
+
+    const old = document.getElementById('to-print-frame');
+    if (old) old.remove();
+    const frame = document.createElement('iframe');
+    frame.id = 'to-print-frame';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    frame.onload = () => {
+        const win = frame.contentWindow;
+        win.focus();
+        win.print();
+        setTimeout(() => frame.remove(), 60000);
+    };
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
 }
 
 function toEsc(s) {
@@ -28633,7 +28642,7 @@ async function openDirectPrintBooking(bookingId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -30382,7 +30391,7 @@ async function openDirectPrintEmployee(empId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -32506,7 +32515,7 @@ async function printDriverAdvanceVoucher(advanceId) {
     <title>Phiếu Chi Tạm Ứng - ${escapeHtml(adv.code)}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-info { font-size: 10pt; line-height: 1.3; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f766e; }
@@ -32916,7 +32925,7 @@ async function printDispatcherFundVoucher(fundId) {
     <title>Phiếu Xuất Quỹ Tạm Ứng Điều Vận - ${escapeHtml(fund.code)}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-info { font-size: 10pt; line-height: 1.3; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #3730a3; }
@@ -33064,7 +33073,7 @@ function printSettlementAdvanceVoucher() {
     <title>Biên Bản Hoàn Ứng Quyết Toán - ${escapeHtml(adv.code)}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 15px; }
         .title { text-align: center; font-size: 18pt; font-weight: bold; text-transform: uppercase; margin: 15px 0 5px 0; }
         .sub { text-align: center; font-style: italic; font-size: 11pt; margin-bottom: 20px; }
@@ -34391,7 +34400,7 @@ function printSettleVoucher() {
     if (!w) { showToast('warning', 'Trình duyệt đang chặn cửa sổ in', 'Không thể in'); return; }
     w.document.write(`<html><head><title>${escapeHtml(v.code)}</title><style>
         @page{size:A4 landscape;margin:10mm}
-        body{font-family:Arial,sans-serif;font-size:11px;padding:8px}table{width:100%;border-collapse:collapse}
+        body{font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif;font-size:12px;padding:8px}table{width:100%;border-collapse:collapse}
         th,td{border:1px solid #94a3b8;padding:4px 6px;vertical-align:top}th{background:#f1f5f9}.r{text-align:right}
         .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid #94a3b8;padding-bottom:8px;margin-bottom:8px}
         .head img{height:52px;width:auto}.head .co{font-size:12px}.head .co b{font-size:13px;text-transform:uppercase}
@@ -36663,7 +36672,7 @@ function printSubcontractorVoucher(tripId = null) {
     <title>Bảng Kê Quyết Toán Cước Xe Bạn - ${escapeHtml(trip.trip_code)}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm 18mm; }
-        body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
+        body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 13pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
         .company-name { font-weight: bold; font-size: 12pt; text-transform: uppercase; color: #0f172a; }
         .title-box { text-align: center; margin: 15px 0 20px 0; }
@@ -51652,7 +51661,7 @@ async function openDirectPrintCustoms(customsId) {
                         padding: 0; 
                         background: #ffffff; 
                         color: #0f172a; 
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+                        font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; 
                         font-size: 13px; 
                         line-height: 1.5; 
                         -webkit-print-color-adjust: exact !important; 
@@ -53454,7 +53463,7 @@ function printCurrentTaskSlip() {
             <title>Phiếu Giao Việc - ${formatTaskCode(t.code)}</title>
             <style>
                 @page { size: A4 portrait; margin: 15mm 20mm; }
-                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+                body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
                 .header-table { width: 100%; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
                 .company-title { font-size: 16px; font-weight: 900; color: #0f766e; text-transform: uppercase; }
                 .doc-title { font-size: 20px; font-weight: 900; text-align: center; text-transform: uppercase; margin: 16px 0 6px 0; color: #0f172a; }

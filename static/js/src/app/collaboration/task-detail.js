@@ -177,7 +177,7 @@ function printCurrentTaskSlip() {
             <title>Phiếu Giao Việc - ${formatTaskCode(t.code)}</title>
             <style>
                 @page { size: A4 portrait; margin: 15mm 20mm; }
-                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+                body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
                 .header-table { width: 100%; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
                 .company-title { font-size: 16px; font-weight: 900; color: #0f766e; text-transform: uppercase; }
                 .doc-title { font-size: 20px; font-weight: 900; text-align: center; text-transform: uppercase; margin: 16px 0 6px 0; color: #0f172a; }

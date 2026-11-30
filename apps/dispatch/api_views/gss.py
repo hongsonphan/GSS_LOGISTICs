@@ -295,7 +295,7 @@ class GssLabelsAPIView(APIView):
                           qr_tokens.qr_svg(f'{base}/q/{qr.package_token(p)}/', 5)))
         body = ''.join(f'<div class="tem">{svg}<b>{escape(a)}</b><span>{escape(b)}</span></div>' for a, b, svg in cells)
         html = ('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Tem QR ' + escape(t.trip_code) + '</title><style>'
-                '@page{size:A4;margin:10mm}body{font:12px Arial,sans-serif;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm}'
+                '@page{size:A4;margin:10mm}body{font:12px Calibri,Carlito,"Segoe UI",Arial,sans-serif;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm}'
                 '.tem{border:1px dashed #666;padding:4mm;text-align:center;break-inside:avoid}.tem svg{width:38mm;height:38mm}.tem b,.tem span{display:block}'
                 '@media print{.noprint{display:none}}</style></head><body><p class="noprint"><button onclick="window.print()">In tem</button></p>'
                 f'<div class="grid">{body}</div></body></html>')

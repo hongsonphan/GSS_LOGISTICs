@@ -3,6 +3,12 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-11-30 (e) – Thống nhất phông chữ bản in (Calibri)
+
+### Changed
+- Mọi bản in dùng chung một phông: `Calibri, Carlito, "Segoe UI", Arial, sans-serif` (trước đây lẫn Times New Roman, Arial, phông hệ thống). Gồm: Lệnh vận chuyển (in ngay trong trang, không mở cửa sổ khác), biên bản hoàn ứng, quỹ điều vận, tạm ứng tài xế, quyết toán nhà xe, phiếu quyết toán, phiếu giao việc, tờ khai hải quan, hồ sơ nhân sự, phiếu booking, phiếu chuyến xe nhà xe, tem/lệnh điều vận/hành trình phía máy chủ.
+- Phiếu in thẳng từ giao diện (thu chi, báo giá, báo cáo, bảng kê) đổi phông qua `@media print` trong `main.css` (ghi đè các biến phông khi in). Phông trên màn hình không đổi.
+
 ## 2026-11-30 (d) – In Lệnh Vận Chuyển = Danh sách xe giao hàng
 
 ### Changed
