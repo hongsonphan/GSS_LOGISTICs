@@ -859,6 +859,7 @@ $$	ext{Thực Lĩnh Net} = 	ext{Lương Ngày Công} + 	ext{Lương Chuyến} + 
 └───────────────────────┘      └───────────────────────┘      └───────────────────────┘
 ```
 
+- **Nhóm chat:** bấm **Tạo nhóm** trong khung chat, đặt tên và chọn thành viên; bạn là chủ nhóm (biểu tượng người ở đầu khung để thêm/bớt thành viên, đổi tên, giải tán). Thành viên khác có thể **Rời nhóm**. Trong chi tiết công việc, bấm **Tạo nhóm chat cho công việc này** để lập nhóm gồm người giao, người nhận, người theo dõi (đã có nhóm thì nút đổi thành **Mở nhóm**).
 - **Tích hợp sâu:** Khung chat cho phép gõ `@` để nhắc tên đồng nghiệp và `#` để chèn liên kết trực tiếp tới một công việc đang xử lý.
 - **Chuông thông báo thời gian thực:** Cập nhật ngay khi có lệnh điều xe mới, phát sinh sự cố, có người duyệt tạm ứng, hoặc có bình luận mới.
 

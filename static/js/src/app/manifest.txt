@@ -118,6 +118,7 @@ collaboration/task-detail.js
 collaboration/task-create.js
 collaboration/chat.js
 collaboration/chat-composer.js
+collaboration/chat-groups.js
 collaboration/formatters.js
 collaboration/notifications.js
 collaboration/task-extension.js

@@ -17434,7 +17434,7 @@ th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
 .head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #000; padding-bottom: 8px; }
 .logo { height: 56px; width: auto; }
-.sign { display: flex; justify-content: space-around; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
+.sign { display: flex; justify-content: flex-end; padding-right: 6%; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
 .sign div { width: 40%; }
 </style></head><body>
 <div class="head">
@@ -17452,8 +17452,7 @@ td.c { text-align: center; }
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
 <div class="sign">
-    <div><b>ĐẠI DIỆN NHÀ XE</b><br>${toEsc(data.subcontractor || '')}<br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
-    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Chữ ký số)</i></div>
 </div>
 </body></html>`;
 
@@ -41587,12 +41586,13 @@ function injectMasterDataModalFields(data) {
                             <tr>
                                 <th class="py-2 px-3">Họ & Tên Tài Xế</th>
                                 <th class="py-2 px-3">Số Điện Thoại</th>
+                                <th class="py-2 px-3">Số CCCD</th>
                                 <th class="py-2 px-3">Số GPLX</th>
                                 <th class="py-2 px-2.5 text-center w-24">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody id="sub-drivers-tbody" class="divide-y divide-slate-100">
-                            <tr><td colspan="4" class="text-center py-3 text-slate-400"><i class="ph ph-spinner animate-spin mr-1"></i> Đang tải danh sách tài xế...</td></tr>
+                            <tr><td colspan="5" class="text-center py-3 text-slate-400"><i class="ph ph-spinner animate-spin mr-1"></i> Đang tải danh sách tài xế...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -45637,7 +45637,7 @@ async function loadSubcontractorDriversInModal(subId) {
         subDriversCache[subId] = drivers;
         renderSubcontractorDriversTable(subId);
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-rose-500">Lỗi: ${escapeHtml(e.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-rose-500">Lỗi: ${escapeHtml(e.message)}</td></tr>`;
     }
 }
 
@@ -45646,7 +45646,7 @@ function renderSubcontractorDriversTable(subId) {
     if (!tbody) return;
     const drivers = subDriversCache[subId] || [];
     if (drivers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-slate-400 italic">Chưa có tài xế nào được khai báo cho nhà xe này. Bấm "Thêm mới" ở trên.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-slate-400 italic">Chưa có tài xế nào được khai báo cho nhà xe này. Bấm "Thêm mới" ở trên.</td></tr>';
         return;
     }
     tbody.innerHTML = drivers.map(drv => {
@@ -45659,6 +45659,9 @@ function renderSubcontractorDriversTable(subId) {
                     </td>
                     <td class="py-1 px-2">
                         <input type="tel" id="edit-subdrv-phone-${drv.id}" value="${escapeHtml(drv.phone || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono font-bold text-teal-800 w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số điện thoại *">
+                    </td>
+                    <td class="py-1 px-2">
+                        <input type="text" id="edit-subdrv-cccd-${drv.id}" value="${escapeHtml(drv.citizen_id || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số CCCD">
                     </td>
                     <td class="py-1 px-2">
                         <input type="text" id="edit-subdrv-license-${drv.id}" value="${escapeHtml(drv.license_number || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số GPLX">
@@ -45680,6 +45683,7 @@ function renderSubcontractorDriversTable(subId) {
             <tr id="subdrv-row-${drv.id}" class="hover:bg-amber-50/50 transition-colors border-b border-slate-100">
                 <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(drv.full_name)}</td>
                 <td class="py-2 px-3 font-mono font-bold text-teal-800">${escapeHtml(drv.phone || '—')}</td>
+                <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(drv.citizen_id || '—')}</td>
                 <td class="py-2 px-3 font-mono text-slate-600">${escapeHtml(drv.license_number || '—')}</td>
                 <td class="py-2 px-2.5 text-center whitespace-nowrap">
                     <div class="flex items-center justify-center gap-1.5">
@@ -45852,6 +45856,7 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
             const nameInp = document.getElementById(`edit-subdrv-name-${drvId}`);
             const phoneInp = document.getElementById(`edit-subdrv-phone-${drvId}`);
             const licInp = document.getElementById(`edit-subdrv-license-${drvId}`);
+            const cccdEdit = document.getElementById(`edit-subdrv-cccd-${drvId}`);
             if (nameInp && nameInp.value.trim()) {
                 const full_name = nameInp.value.trim();
                 const phone = phoneInp ? phoneInp.value.trim() : '';
@@ -45859,7 +45864,7 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
                 try {
                     await fetchWithAuth(`/api/master-data/subcontractor-drivers/${drvId}/`, {
                         method: 'PUT',
-                        body: JSON.stringify({ full_name, phone, license_number })
+                        body: JSON.stringify({ full_name, phone, license_number, citizen_id: cccdEdit ? cccdEdit.value.trim() : undefined })
                     });
                 } catch (e) {
                     console.error(`Lỗi cập nhật tài xế [${drvId}]:`, e);
@@ -45875,10 +45880,11 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
         const full_name = newDrvNameInp.value.trim();
         const phone = document.getElementById('new-subdrv-phone')?.value.trim() || '';
         const license_number = document.getElementById('new-subdrv-license')?.value.trim() || '';
+        const citizen_id = document.getElementById('new-subdrv-cccd')?.value.trim() || '';
         try {
             await fetchWithAuth(`/api/master-data/subcontractors/${subId}/drivers/`, {
                 method: 'POST',
-                body: JSON.stringify({ full_name, phone, license_number, is_active: true })
+                body: JSON.stringify({ full_name, phone, citizen_id, license_number, is_active: true })
             });
             newDrvNameInp.value = '';
             if (document.getElementById('new-subdrv-phone')) document.getElementById('new-subdrv-phone').value = '';
@@ -52704,6 +52710,7 @@ let chatActiveRoomId = null;
 let chatLatestMessageId = 0;
 let chatPollTimer = null;
 let chatSelectedFiles = [];
+let chatRoomsCache = {};
 
 async function authFetch(url, options = {}) {
     if (typeof fetchWithAuth === 'function') {
@@ -54190,6 +54197,8 @@ async function openTaskDetailDrawer(taskId) {
             }
         }
 
+        if (typeof renderTaskChatRoomButton === 'function') renderTaskChatRoomButton(t);
+
         // Progress & Checklist
         updateDrawerProgress(t.progress_percent || 0);
         renderDrawerChecklists(t.checklists || []);
@@ -55302,8 +55311,11 @@ async function loadChatRooms() {
             return;
         }
 
+        chatRoomsCache = {};
+        json.data.forEach(r => { chatRoomsCache[r.id] = r; });
+
         listEl.innerHTML = json.data.map(r => `
-            <div onclick="openChatRoom(${r.id}, '${escapeHtml(r.name)}')" class="p-3 bg-white rounded-xl border border-slate-200/80 hover:border-teal-400 hover:bg-teal-50/40 transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group">
+            <div onclick="openChatRoomById(${r.id})" class="p-3 bg-white rounded-xl border border-slate-200/80 hover:border-teal-400 hover:bg-teal-50/40 transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group">
                 <div class="flex items-center gap-3 overflow-hidden">
                     <div class="w-9 h-9 rounded-xl ${r.room_type === 'COMPANY' ? 'bg-teal-700 text-white' : (r.room_type === 'DEPARTMENT' ? 'bg-sky-600 text-white' : 'bg-slate-700 text-white')} flex items-center justify-center shrink-0 text-sm font-bold shadow-2xs">
                         <i class="${r.room_type === 'COMPANY' ? 'ph-bold ph-buildings' : (r.room_type === 'DEPARTMENT' ? 'ph-bold ph-users-three' : 'ph-bold ph-chat-teardrop-text')}"></i>
@@ -55336,6 +55348,7 @@ function showChatRoomsList() {
     document.getElementById('chat-rooms-view').classList.remove('hidden');
     document.getElementById('chat-messages-view').classList.add('hidden');
     document.getElementById('chat-btn-back-rooms').classList.add('hidden');
+    document.getElementById('chat-btn-room-members')?.classList.add('hidden');
 
     document.getElementById('chat-header-title').textContent = 'Trò Chuyện Nội Bộ';
     document.getElementById('chat-header-subtitle').textContent = 'Văn phòng Giải Pháp Xanh';
@@ -55353,6 +55366,8 @@ async function openChatRoom(roomId, roomTitle) {
 
     document.getElementById('chat-header-title').textContent = roomTitle;
     document.getElementById('chat-header-subtitle').textContent = 'Đang trực tuyến';
+    const membersBtn = document.getElementById('chat-btn-room-members');
+    if (membersBtn) membersBtn.classList.toggle('hidden', !(chatRoomsCache[roomId] && chatRoomsCache[roomId].is_group));
 
     const scrollEl = document.getElementById('chat-messages-scroll');
     scrollEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400"><i class="ph ph-spinner ph-spin text-base mr-1"></i>Đang tải tin nhắn...</div>';
@@ -55378,7 +55393,14 @@ async function pollChatMessages(isPeriodic = true) {
         const url = `/api/collaboration/chat/rooms/${chatActiveRoomId}/messages/?after_id=${chatLatestMessageId}`;
         const res = await authFetch(url, { headers: getAuthHeaders() });
         const json = await res.json();
-        if (!json.success) return;
+        if (!json.success) {
+            // Phòng đã giải tán hoặc mình không còn là thành viên: dừng đồng bộ và quay về danh sách
+            if (res.status === 403 || res.status === 404) {
+                showToast('warning', json.message || 'Bạn không còn trong phòng chat này.');
+                showChatRoomsList();
+            }
+            return;
+        }
 
         const scrollEl = document.getElementById('chat-messages-scroll');
         if (!isPeriodic) {
@@ -55973,6 +55995,427 @@ async function startDirectChat(targetUserId) {
         }
     } catch (e) {
         console.error('Error starting direct chat:', e);
+    }
+}
+
+// ---- src/app/collaboration/chat-groups.js ----
+// ==========================================================================
+// NHÓM CHAT CHỦ ĐỘNG: tạo nhóm, nhóm cho công việc, thành viên, rời / giải tán
+// Nhóm không tự sinh: người dùng tự tạo (Chat > Tạo nhóm) hoặc từ chi tiết công việc.
+// ==========================================================================
+
+let chatGroupState = {
+    mode: 'create',        // 'create' | 'task' | 'members'
+    roomId: null,
+    task: null,
+    selected: new Set(),   // user_id đang chọn
+    locked: new Set(),     // user_id bắt buộc (thuộc công việc), không bỏ chọn được
+    existing: new Set(),   // user_id đã trong nhóm (chế độ members)
+    users: [],
+    canManage: false,
+    ownerId: null,
+    busy: false,
+};
+
+function openChatRoomById(roomId) {
+    const room = chatRoomsCache[roomId];
+    openChatRoom(roomId, room ? room.name : 'Nhóm chat');
+}
+
+function _chatGroupEl(id) {
+    return document.getElementById(id);
+}
+
+function _chatGroupShow(id, visible) {
+    const el = _chatGroupEl(id);
+    if (el) el.classList.toggle('hidden', !visible);
+}
+
+async function openChatGroupModal(mode, opts = {}) {
+    const modal = _chatGroupEl('modal-chat-group');
+    if (!modal) return;
+
+    chatGroupState = {
+        mode,
+        roomId: opts.roomId || null,
+        task: opts.task || null,
+        selected: new Set(),
+        locked: new Set(),
+        existing: new Set(),
+        users: [],
+        canManage: false,
+        ownerId: null,
+        busy: false,
+    };
+    const myId = Number(window.CURRENT_USER?.id) || null;
+
+    const nameInput = _chatGroupEl('chat-group-name');
+    const searchInput = _chatGroupEl('chat-group-search');
+    if (searchInput) searchInput.value = '';
+    _chatGroupShow('chat-group-btn-leave', false);
+    _chatGroupShow('chat-group-btn-dissolve', false);
+    _chatGroupShow('chat-group-current-box', false);
+
+    const submitBtn = _chatGroupEl('chat-group-btn-submit');
+    const titleEl = _chatGroupEl('chat-group-modal-title');
+    const pickLabel = _chatGroupEl('chat-group-pick-label');
+
+    if (mode === 'task' && chatGroupState.task) {
+        const t = chatGroupState.task;
+        titleEl.textContent = 'Tạo nhóm chat cho công việc';
+        pickLabel.textContent = 'Thành viên (người giao, người nhận, người theo dõi được thêm sẵn)';
+        submitBtn.textContent = 'Tạo nhóm';
+        _chatGroupShow('chat-group-name-box', true);
+        _chatGroupShow('chat-group-pick-box', true);
+        _chatGroupShow('chat-group-btn-submit', true);
+        nameInput.value = `${t.code || ''} - ${t.title || ''}`.trim();
+        [t.reporter, t.assignee, ...(t.followers || [])].forEach(id => {
+            const n = Number(id);
+            if (n && n !== myId) {
+                chatGroupState.selected.add(n);
+                chatGroupState.locked.add(n);
+            }
+        });
+    } else if (mode === 'members') {
+        titleEl.textContent = 'Thành viên nhóm';
+        pickLabel.textContent = 'Thêm thành viên';
+        submitBtn.textContent = 'Thêm thành viên';
+        _chatGroupShow('chat-group-name-box', false);
+        _chatGroupShow('chat-group-pick-box', false);
+        _chatGroupShow('chat-group-btn-submit', false);
+    } else {
+        titleEl.textContent = 'Tạo nhóm chat';
+        pickLabel.textContent = 'Chọn thành viên';
+        submitBtn.textContent = 'Tạo nhóm';
+        _chatGroupShow('chat-group-name-box', true);
+        _chatGroupShow('chat-group-pick-box', true);
+        _chatGroupShow('chat-group-btn-submit', true);
+        nameInput.value = '';
+    }
+
+    modal.classList.remove('hidden');
+
+    chatGroupState.users = (await ensureOfficeDirectoryLoaded()) || [];
+    if (mode === 'members') {
+        await refreshChatGroupMembers();
+    } else {
+        renderChatGroupPicker();
+        if (nameInput && window.innerWidth >= 1024) setTimeout(() => nameInput.focus(), 80);
+    }
+}
+
+function closeChatGroupModal() {
+    _chatGroupShow('modal-chat-group', false);
+}
+
+function renderChatGroupPicker() {
+    const listEl = _chatGroupEl('chat-group-pick-list');
+    if (!listEl) return;
+    const myId = Number(window.CURRENT_USER?.id) || null;
+    const kw = (_chatGroupEl('chat-group-search')?.value || '').toLowerCase().trim();
+
+    const rows = chatGroupState.users.filter(u => {
+        const id = Number(u.user_id);
+        if (id === myId || chatGroupState.existing.has(id)) return false;
+        if (!kw) return true;
+        return (u.full_name || '').toLowerCase().includes(kw) || (u.department_name || '').toLowerCase().includes(kw);
+    });
+
+    if (rows.length === 0) {
+        listEl.innerHTML = '<div class="p-3 text-center text-slate-400 text-xs">Không tìm thấy nhân viên phù hợp.</div>';
+    } else {
+        listEl.innerHTML = rows.map(u => {
+            const id = Number(u.user_id);
+            const locked = chatGroupState.locked.has(id);
+            return `
+                <label class="flex items-center gap-2.5 px-3 py-2 min-h-[44px] lg:min-h-[36px] ${locked ? 'bg-teal-50/50' : 'hover:bg-teal-50/60 cursor-pointer'}">
+                    <input type="checkbox" class="w-4 h-4 accent-teal-700 shrink-0" ${chatGroupState.selected.has(id) ? 'checked' : ''} ${locked ? 'disabled' : ''} onchange="toggleChatGroupMember(${id}, this.checked)">
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-xs font-bold text-slate-800 truncate">${escapeHtml(u.full_name || '')}</span>
+                        <span class="block text-[10.5px] text-slate-400 truncate">${escapeHtml(u.department_name || 'Văn phòng')}${locked ? ' - thuộc công việc' : ''}</span>
+                    </span>
+                </label>`;
+        }).join('');
+    }
+
+    const hint = _chatGroupEl('chat-group-selected-hint');
+    if (hint) {
+        const extra = chatGroupState.selected.size - chatGroupState.locked.size;
+        hint.textContent = chatGroupState.mode === 'task'
+            ? `${chatGroupState.locked.size} thành viên thuộc công việc, chọn thêm ${extra} người.`
+            : `Đã chọn ${chatGroupState.selected.size} thành viên (bạn là chủ nhóm).`;
+    }
+}
+
+function toggleChatGroupMember(userId, checked) {
+    if (chatGroupState.locked.has(userId)) return;
+    if (checked) chatGroupState.selected.add(userId);
+    else chatGroupState.selected.delete(userId);
+    renderChatGroupPicker();
+}
+
+async function refreshChatGroupMembers() {
+    const roomId = chatGroupState.roomId;
+    if (!roomId) return;
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${roomId}/members/`, { headers: getAuthHeaders() });
+        const json = await res.json();
+        if (!json.success) {
+            showToast('error', json.message || 'Không tải được danh sách thành viên.');
+            closeChatGroupModal();
+            return;
+        }
+        applyChatGroupMembers(json);
+    } catch (e) {
+        console.error('Error loading chat members:', e);
+    }
+}
+
+function applyChatGroupMembers(json) {
+    const myId = Number(window.CURRENT_USER?.id) || null;
+    chatGroupState.canManage = !!json.can_manage;
+    chatGroupState.ownerId = json.owner_id;
+    chatGroupState.existing = new Set((json.members || []).map(m => Number(m.id)));
+    chatGroupState.selected = new Set();
+
+    _chatGroupShow('chat-group-current-box', true);
+    const listEl = _chatGroupEl('chat-group-current-list');
+    listEl.innerHTML = (json.members || []).map(m => `
+        <div class="flex items-center justify-between gap-2 px-3 py-1.5 min-h-[40px] bg-slate-50 rounded-xl border border-slate-100">
+            <span class="min-w-0">
+                <span class="block text-xs font-bold text-slate-800 truncate">${escapeHtml(m.full_name || m.username)}${m.is_owner ? ' <span class="text-teal-700 font-bold">(chủ nhóm)</span>' : ''}</span>
+                <span class="block text-[10.5px] text-slate-400 truncate">${escapeHtml(m.department || 'Văn phòng')}</span>
+            </span>
+            ${json.can_manage && !m.is_owner ? `<button type="button" onclick="removeChatGroupMember(${Number(m.id)})" class="px-2.5 min-h-[44px] lg:min-h-[32px] text-rose-700 hover:bg-rose-50 rounded-lg text-[11px] font-bold cursor-pointer shrink-0">Bớt</button>` : ''}
+        </div>
+    `).join('');
+
+    _chatGroupShow('chat-group-pick-box', chatGroupState.canManage);
+    _chatGroupShow('chat-group-btn-submit', chatGroupState.canManage);
+    _chatGroupShow('chat-group-btn-dissolve', chatGroupState.canManage);
+    _chatGroupShow('chat-group-btn-leave', json.owner_id !== myId && chatGroupState.existing.has(myId));
+    renderChatGroupPicker();
+}
+
+function openChatRoomMembers() {
+    if (!chatActiveRoomId) return;
+    openChatGroupModal('members', { roomId: chatActiveRoomId });
+}
+
+function _openRoomInChatWindow(room) {
+    chatRoomsCache[room.id] = room;
+    const win = document.getElementById('chat-floating-window');
+    if (win && win.classList.contains('hidden')) toggleChatWindow();
+    openChatRoom(room.id, room.name);
+}
+
+async function submitChatGroupModal() {
+    const state = chatGroupState;
+    if (state.busy) return;
+    const btn = _chatGroupEl('chat-group-btn-submit');
+
+    if (state.mode === 'members') {
+        const ids = Array.from(state.selected);
+        if (ids.length === 0) {
+            showToast('warning', 'Hãy chọn thành viên cần thêm.');
+            return;
+        }
+        state.busy = true;
+        try {
+            const res = await authFetch(`/api/collaboration/chat/rooms/${state.roomId}/members/`, {
+                method: 'POST',
+                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ user_ids: ids })
+            });
+            const json = await res.json();
+            if (json.success) {
+                showToast('success', json.message || 'Đã thêm thành viên.');
+                applyChatGroupMembers(json);
+            } else {
+                showToast('error', json.message || 'Không thêm được thành viên.');
+            }
+        } catch (e) {
+            console.error('Error adding chat members:', e);
+        } finally {
+            state.busy = false;
+        }
+        return;
+    }
+
+    const name = (_chatGroupEl('chat-group-name')?.value || '').trim();
+    if (!name) {
+        showToast('warning', 'Vui lòng nhập tên nhóm.');
+        return;
+    }
+    const memberIds = Array.from(state.selected);
+    if (state.mode === 'create' && memberIds.length === 0) {
+        showToast('warning', 'Hãy chọn ít nhất một thành viên.');
+        return;
+    }
+
+    const url = state.mode === 'task'
+        ? `/api/collaboration/tasks/${state.task.id}/chat-room/`
+        : '/api/collaboration/chat/rooms/';
+    state.busy = true;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await authFetch(url, {
+            method: 'POST',
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ name, member_ids: memberIds })
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+            closeChatGroupModal();
+            showToast('success', json.message || 'Đã tạo nhóm chat.');
+            if (state.mode === 'task' && typeof closeTaskDetailDrawer === 'function') closeTaskDetailDrawer();
+            _openRoomInChatWindow(json.data);
+        } else {
+            showToast('error', json.message || 'Không tạo được nhóm chat.');
+        }
+    } catch (e) {
+        console.error('Error creating chat group:', e);
+        showToast('error', 'Không tạo được nhóm chat.');
+    } finally {
+        state.busy = false;
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function removeChatGroupMember(userId) {
+    const ok = await showConfirmModal({
+        type: 'warning',
+        title: 'Bớt thành viên',
+        message: 'Người này sẽ không còn thấy nhóm và tin nhắn mới. Tiếp tục?',
+        confirmText: 'Bớt khỏi nhóm'
+    });
+    if (!ok) return;
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${chatGroupState.roomId}/members/?user_id=${userId}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            showToast('success', json.message || 'Đã bớt thành viên.');
+            applyChatGroupMembers(json);
+        } else {
+            showToast('error', json.message || 'Không bớt được thành viên.');
+        }
+    } catch (e) {
+        console.error('Error removing chat member:', e);
+    }
+}
+
+async function leaveChatGroup() {
+    const ok = await showConfirmModal({
+        type: 'warning',
+        title: 'Rời nhóm chat',
+        message: 'Bạn sẽ không còn thấy nhóm này. Chủ nhóm có thể thêm bạn lại sau.',
+        confirmText: 'Rời nhóm'
+    });
+    if (!ok) return;
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${chatGroupState.roomId}/leave/`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            closeChatGroupModal();
+            showToast('success', json.message || 'Đã rời nhóm chat.');
+            showChatRoomsList();
+        } else {
+            showToast('error', json.message || 'Không rời được nhóm.');
+        }
+    } catch (e) {
+        console.error('Error leaving chat group:', e);
+    }
+}
+
+async function dissolveChatGroup() {
+    const ok = await showConfirmModal({
+        type: 'danger',
+        title: 'Giải tán nhóm chat',
+        message: 'Nhóm sẽ biến mất với mọi thành viên và không mở lại được. Tin nhắn vẫn được lưu trữ trong hệ thống. Tiếp tục?',
+        confirmText: 'Giải tán nhóm',
+        icon: 'ph-bold ph-users-three text-2xl'
+    });
+    if (!ok) return;
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${chatGroupState.roomId}/`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            closeChatGroupModal();
+            showToast('success', json.message || 'Đã giải tán nhóm chat.');
+            showChatRoomsList();
+            if (typeof currentViewingTaskId !== 'undefined' && currentViewingTaskId && typeof openTaskDetailDrawer === 'function'
+                && !document.getElementById('drawer-task-detail')?.classList.contains('hidden')) {
+                openTaskDetailDrawer(currentViewingTaskId);
+            }
+        } else {
+            showToast('error', json.message || 'Không giải tán được nhóm.');
+        }
+    } catch (e) {
+        console.error('Error dissolving chat group:', e);
+    }
+}
+
+// --------------------------------------------------------------------------
+// Chi tiết công việc: nút "Tạo nhóm chat cho công việc này" / "Mở nhóm chat"
+// --------------------------------------------------------------------------
+let chatTaskDetail = null;
+
+function renderTaskChatRoomButton(t) {
+    chatTaskDetail = t;
+    const wrap = _chatGroupEl('task-drawer-chat-wrapper');
+    if (!wrap) return;
+
+    const me = Number(window.CURRENT_USER?.id) || null;
+    const memberIds = [t.reporter, t.assignee, ...(t.followers || [])].map(Number).filter(Boolean);
+    const u = window.CURRENT_USER || {};
+    const isManager = u.is_superuser === true || Number(u.hierarchy_level) >= 80 || (u.is_department_head === true && u.department === t.department);
+    const allowed = !!me && (memberIds.includes(me) || isManager);
+    wrap.classList.toggle('hidden', !allowed);
+    wrap.style.display = allowed ? '' : 'none';
+    if (!allowed) return;
+
+    const textEl = _chatGroupEl('btn-task-chat-room-text');
+    const hintEl = _chatGroupEl('task-drawer-chat-text');
+    if (t.chat_room_info) {
+        if (textEl) textEl.textContent = 'Mở nhóm';
+        if (hintEl) hintEl.textContent = `Nhóm chat: ${t.chat_room_info.name}`;
+    } else {
+        if (textEl) textEl.textContent = 'Tạo nhóm chat cho công việc này';
+        if (hintEl) hintEl.textContent = 'Thảo luận riêng cho công việc này trong một nhóm chat.';
+    }
+}
+
+async function onTaskChatRoomClick() {
+    const t = chatTaskDetail;
+    if (!t) return;
+    if (!t.chat_room_info) {
+        openChatGroupModal('task', { task: t });
+        return;
+    }
+    try {
+        const res = await authFetch(`/api/collaboration/tasks/${t.id}/chat-room/`, {
+            method: 'POST',
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+            if (typeof closeTaskDetailDrawer === 'function') closeTaskDetailDrawer();
+            _openRoomInChatWindow(json.data);
+        } else {
+            showToast('error', json.message || 'Không mở được nhóm chat.');
+        }
+    } catch (e) {
+        console.error('Error opening task chat room:', e);
     }
 }
 

@@ -16,6 +16,20 @@ from apps.personnel.models import Department, Employee
 User = get_user_model()
 
 
+def parse_company_member_ids(user, raw_ids):
+    """Chuẩn hóa danh sách user id thành viên; chỉ nhận tài khoản đang hoạt động cùng công ty. Trả (set id, lỗi)."""
+    from core.tenant import company_for_user, users_of_company
+    ids = set()
+    for item in (raw_ids or []):
+        if not str(item).isdigit():
+            return set(), 'Danh sách thành viên không hợp lệ.'
+        ids.add(int(item))
+    valid = set(users_of_company(company_for_user(user), User.objects.filter(is_active=True, id__in=ids)).values_list('id', flat=True))
+    if ids - valid:
+        return set(), 'Có thành viên không tồn tại hoặc không thuộc công ty.'
+    return ids, None
+
+
 def ensure_default_system_rooms():
     """Đảm bảo các kênh phòng chat mặc định luôn tồn tại."""
     # 1. Kênh chung toàn văn phòng
@@ -74,6 +88,22 @@ class ChatRoomListCreateAPIView(views.APIView):
 
     def post(self, request):
         """Khởi tạo cuộc trò chuyện 1-1 hoặc nhóm thảo luận."""
+        # Tạo nhóm thủ công: tên + danh sách thành viên (nhân viên cùng công ty); người tạo là chủ nhóm
+        if 'member_ids' in request.data or 'name' in request.data:
+            from apps.collaboration.task_chat import create_group_room
+            name = str(request.data.get('name') or '').strip()
+            if not name:
+                return Response({'success': False, 'message': 'Vui lòng nhập tên nhóm.'}, status=status.HTTP_400_BAD_REQUEST)
+            member_ids, err = parse_company_member_ids(request.user, request.data.get('member_ids'))
+            if err:
+                return Response({'success': False, 'message': err}, status=status.HTTP_400_BAD_REQUEST)
+            member_ids.discard(request.user.id)
+            if not member_ids:
+                return Response({'success': False, 'message': 'Hãy chọn ít nhất một thành viên cho nhóm.'}, status=status.HTTP_400_BAD_REQUEST)
+            room = create_group_room(request.user, name, member_ids)
+            serializer = ChatRoomListSerializer(room, context={'request': request})
+            return Response({'success': True, 'data': serializer.data, 'message': 'Đã tạo nhóm chat.'}, status=status.HTTP_201_CREATED)
+
         target_user_id = request.data.get('target_user_id')
         if target_user_id:
             try:
@@ -127,6 +157,10 @@ class ChatMessageListCreateAPIView(views.APIView):
             room = ChatRoom.objects.get(id=room_id, is_deleted=False)
         except ChatRoom.DoesNotExist:
             return Response({'success': False, 'message': 'Phòng chat không tồn tại.'}, status=status.HTTP_404_NOT_FOUND)
+
+        from apps.collaboration.task_chat import user_can_access_room
+        if not user_can_access_room(request.user, room):
+            return Response({'success': False, 'message': 'Bạn không thuộc phòng chat này.'}, status=status.HTTP_403_FORBIDDEN)
 
         after_id = int(request.GET.get('after_id', 0) or 0)
         before_id = request.GET.get('before_id')
@@ -210,6 +244,10 @@ class ChatMessageListCreateAPIView(views.APIView):
         except ChatRoom.DoesNotExist:
             return Response({'success': False, 'message': 'Phòng chat không tồn tại.'}, status=status.HTTP_404_NOT_FOUND)
 
+        from apps.collaboration.task_chat import user_can_access_room, notify_mentions
+        if not user_can_access_room(request.user, room):
+            return Response({'success': False, 'message': 'Bạn không thuộc phòng chat này.'}, status=status.HTTP_403_FORBIDDEN)
+
         content = request.data.get('content', '').strip()
         files = request.FILES.getlist('files')
         from core.validators import validate_attachment_files
@@ -220,14 +258,21 @@ class ChatMessageListCreateAPIView(views.APIView):
         if not content and not files:
             return Response({'success': False, 'message': 'Tin nhắn không có nội dung.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        related_task_id = request.data.get('related_task_id') or None
+        if related_task_id:
+            from apps.collaboration.models import OfficeTask
+            if not str(related_task_id).isdigit() or not OfficeTask.objects.filter(id=related_task_id, is_deleted=False).exists():
+                return Response({'success': False, 'message': 'Công việc được gắn thẻ không tồn tại.'}, status=status.HTTP_400_BAD_REQUEST)
+
         now = timezone.now()
         msg = ChatMessage.objects.create(
             room=room,
             sender=request.user,
             content=content,
             reply_to_id=request.data.get('reply_to_id') or None,
-            related_task_id=request.data.get('related_task_id') or None
+            related_task_id=related_task_id
         )
+        notify_mentions(msg, room, request.user)
 
         for f in files:
             ChatAttachment.objects.create(
@@ -268,6 +313,13 @@ class ChatMarkReadAPIView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, room_id):
+        from apps.collaboration.task_chat import user_can_access_room
+        room = ChatRoom.objects.filter(id=room_id, is_deleted=False).first()
+        if room is None:
+            return Response({'success': False, 'message': 'Phòng chat không tồn tại.'}, status=status.HTTP_404_NOT_FOUND)
+        if not user_can_access_room(request.user, room):
+            return Response({'success': False, 'message': 'Bạn không thuộc phòng chat này.'}, status=status.HTTP_403_FORBIDDEN)
+
         last_msg = ChatMessage.objects.filter(room_id=room_id, is_deleted=False).order_by('-id').first()
         last_id = last_msg.id if last_msg else 0
 

@@ -34,6 +34,7 @@ let chatActiveRoomId = null;
 let chatLatestMessageId = 0;
 let chatPollTimer = null;
 let chatSelectedFiles = [];
+let chatRoomsCache = {};
 
 async function authFetch(url, options = {}) {
     if (typeof fetchWithAuth === 'function') {

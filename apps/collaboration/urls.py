@@ -21,6 +21,12 @@ from apps.collaboration.api_views.chat_api import (
     ChatMessageListCreateAPIView,
     ChatMarkReadAPIView
 )
+from apps.collaboration.api_views.chat_group_api import (
+    ChatRoomDetailAPIView,
+    ChatRoomMembersAPIView,
+    ChatRoomLeaveAPIView,
+    OfficeTaskChatRoomAPIView
+)
 from apps.collaboration.api_views.notification_api import (
     NotificationListAPIView,
     NotificationMarkReadAPIView,
@@ -43,10 +49,14 @@ urlpatterns = [
     path('tasks/<str:pk>/checklists/', OfficeTaskChecklistAPIView.as_view(), name='collab-task-checklist'),
     path('tasks/<str:pk>/comments/', OfficeTaskCommentAPIView.as_view(), name='collab-task-comment'),
     path('tasks/<str:pk>/attachments/', OfficeTaskAttachmentAPIView.as_view(), name='collab-task-attachment'),
+    path('tasks/<str:pk>/chat-room/', OfficeTaskChatRoomAPIView.as_view(), name='collab-task-chat-room'),
     path('tasks/<str:pk>/extension/', OfficeTaskExtensionAPIView.as_view(), name='collab-task-extension'),
 
     # CHAT NỘI BỘ VĂN PHÒNG
     path('chat/rooms/', ChatRoomListCreateAPIView.as_view(), name='collab-chat-rooms'),
+    path('chat/rooms/<int:room_id>/', ChatRoomDetailAPIView.as_view(), name='collab-chat-room-detail'),
+    path('chat/rooms/<int:room_id>/members/', ChatRoomMembersAPIView.as_view(), name='collab-chat-room-members'),
+    path('chat/rooms/<int:room_id>/leave/', ChatRoomLeaveAPIView.as_view(), name='collab-chat-room-leave'),
     path('chat/rooms/<int:room_id>/messages/', ChatMessageListCreateAPIView.as_view(), name='collab-chat-messages'),
     path('chat/rooms/<int:room_id>/mark-read/', ChatMarkReadAPIView.as_view(), name='collab-chat-mark-read'),
 

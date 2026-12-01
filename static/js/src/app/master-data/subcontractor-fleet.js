@@ -227,7 +227,7 @@ async function loadSubcontractorDriversInModal(subId) {
         subDriversCache[subId] = drivers;
         renderSubcontractorDriversTable(subId);
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-rose-500">Lỗi: ${escapeHtml(e.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-rose-500">Lỗi: ${escapeHtml(e.message)}</td></tr>`;
     }
 }
 
@@ -236,7 +236,7 @@ function renderSubcontractorDriversTable(subId) {
     if (!tbody) return;
     const drivers = subDriversCache[subId] || [];
     if (drivers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-slate-400 italic">Chưa có tài xế nào được khai báo cho nhà xe này. Bấm "Thêm mới" ở trên.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-slate-400 italic">Chưa có tài xế nào được khai báo cho nhà xe này. Bấm "Thêm mới" ở trên.</td></tr>';
         return;
     }
     tbody.innerHTML = drivers.map(drv => {
@@ -249,6 +249,9 @@ function renderSubcontractorDriversTable(subId) {
                     </td>
                     <td class="py-1 px-2">
                         <input type="tel" id="edit-subdrv-phone-${drv.id}" value="${escapeHtml(drv.phone || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono font-bold text-teal-800 w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số điện thoại *">
+                    </td>
+                    <td class="py-1 px-2">
+                        <input type="text" id="edit-subdrv-cccd-${drv.id}" value="${escapeHtml(drv.citizen_id || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số CCCD">
                     </td>
                     <td class="py-1 px-2">
                         <input type="text" id="edit-subdrv-license-${drv.id}" value="${escapeHtml(drv.license_number || '')}" class="form-input h-7.5 px-2 py-0.5 text-xs font-mono w-full rounded border-teal-500 bg-white shadow-2xs" placeholder="Số GPLX">
@@ -270,6 +273,7 @@ function renderSubcontractorDriversTable(subId) {
             <tr id="subdrv-row-${drv.id}" class="hover:bg-amber-50/50 transition-colors border-b border-slate-100">
                 <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(drv.full_name)}</td>
                 <td class="py-2 px-3 font-mono font-bold text-teal-800">${escapeHtml(drv.phone || '—')}</td>
+                <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(drv.citizen_id || '—')}</td>
                 <td class="py-2 px-3 font-mono text-slate-600">${escapeHtml(drv.license_number || '—')}</td>
                 <td class="py-2 px-2.5 text-center whitespace-nowrap">
                     <div class="flex items-center justify-center gap-1.5">
@@ -442,6 +446,7 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
             const nameInp = document.getElementById(`edit-subdrv-name-${drvId}`);
             const phoneInp = document.getElementById(`edit-subdrv-phone-${drvId}`);
             const licInp = document.getElementById(`edit-subdrv-license-${drvId}`);
+            const cccdEdit = document.getElementById(`edit-subdrv-cccd-${drvId}`);
             if (nameInp && nameInp.value.trim()) {
                 const full_name = nameInp.value.trim();
                 const phone = phoneInp ? phoneInp.value.trim() : '';
@@ -449,7 +454,7 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
                 try {
                     await fetchWithAuth(`/api/master-data/subcontractor-drivers/${drvId}/`, {
                         method: 'PUT',
-                        body: JSON.stringify({ full_name, phone, license_number })
+                        body: JSON.stringify({ full_name, phone, license_number, citizen_id: cccdEdit ? cccdEdit.value.trim() : undefined })
                     });
                 } catch (e) {
                     console.error(`Lỗi cập nhật tài xế [${drvId}]:`, e);
@@ -465,10 +470,11 @@ async function saveAllSubcontractorFleetInlineChanges(subId) {
         const full_name = newDrvNameInp.value.trim();
         const phone = document.getElementById('new-subdrv-phone')?.value.trim() || '';
         const license_number = document.getElementById('new-subdrv-license')?.value.trim() || '';
+        const citizen_id = document.getElementById('new-subdrv-cccd')?.value.trim() || '';
         try {
             await fetchWithAuth(`/api/master-data/subcontractors/${subId}/drivers/`, {
                 method: 'POST',
-                body: JSON.stringify({ full_name, phone, license_number, is_active: true })
+                body: JSON.stringify({ full_name, phone, citizen_id, license_number, is_active: true })
             });
             newDrvNameInp.value = '';
             if (document.getElementById('new-subdrv-phone')) document.getElementById('new-subdrv-phone').value = '';

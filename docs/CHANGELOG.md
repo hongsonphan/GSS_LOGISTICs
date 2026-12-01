@@ -3,6 +3,17 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-12-01 – Chat nội bộ: nhóm chat, nhóm theo công việc, nhắc tên (@), kiểm quyền phòng
+
+### Added
+- **Tạo nhóm chat** (nút "Tạo nhóm" trong cửa sổ chat): tên + thành viên cùng công ty; người tạo là chủ nhóm (đổi tên, thêm/bớt thành viên, giải tán = xóa mềm, giữ tin nhắn); thành viên khác rời nhóm được. API: `PATCH/DELETE chat/rooms/<id>/`, `GET/POST/DELETE chat/rooms/<id>/members/`, `POST chat/rooms/<id>/leave/`.
+- **Nhóm chat của công việc:** nút "Tạo nhóm chat cho công việc này" / "Mở nhóm" trong chi tiết công việc (`POST tasks/<id>/chat-room/`); mặc định gồm người giao, người nhận, người theo dõi; đổi người nhận thì đồng bộ thành viên. Cột mới `OfficeTask.chat_room` (migration `collaboration/0005_task_chat_room`).
+- **Nhắc tên `@Họ tên`** trong tin nhắn tạo thông báo chuông `CHAT_MENTION` cho người được nhắc (chỉ trong phạm vi phòng).
+
+### Fixed
+- **Kiểm quyền vào phòng chat:** trước đây mọi tài khoản cùng công ty đọc/gửi/đánh dấu đã đọc được phòng 1-1 hoặc nhóm của người khác nếu biết id; nay chỉ thành viên (hoặc kênh toàn công ty, kênh phòng ban của mình, quản trị) mới được, người ngoài nhận 403.
+- Tin nhắn gắn thẻ công việc không tồn tại bị từ chối (400).
+
 ## 2026-12-01 – Quản lý Chứng từ: kho file chuẩn, tab Chứng từ, nén lưu trữ theo B/L
 
 ### Added
@@ -20,6 +31,14 @@ Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
 ### Security
 - Không có API/nút xóa file chứng từ; Archive mở bằng quyền riêng; file lệch sha256 khi nén thì dừng. Phân tích còn lại (nhật ký truy cập, quét mã độc, link ký, mã hóa, sao lưu ngoài máy chủ, WORM): `docs/17-file-management.md` mục 6c.
+
+## 2026-11-30 (h) – Danh bạ tài xế lưu được CCCD; bỏ tên nhà xe khỏi Danh sách xe giao hàng
+
+### Fixed
+- **CCCD tài xế nhà xe không được lưu** khi khai báo ở Dữ liệu chủ → Nhà xe → Danh bạ tài xế (form gửi `citizen_id` nhưng API `/api/master-data/subcontractors/<id>/drivers/` và `/subcontractor-drivers/<id>/` bỏ qua), nên cột Số Căn cước trên bản in luôn trống. Nay API lưu, trả về và cho sửa `citizen_id` (và `license_class`); bảng Danh bạ thêm cột **Số CCCD**, dòng sửa có ô CCCD. Có test.
+
+### Changed
+- Danh sách xe giao hàng (gửi khách hàng): bỏ tên nhà xe; khu vực ký bên trái là "Đại diện khách hàng".
 
 ## 2026-11-30 (g) – Phông bản in = phông giao diện (như Báo giá)
 

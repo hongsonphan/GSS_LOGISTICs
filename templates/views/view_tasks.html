@@ -377,6 +377,18 @@
                 </div>
             </div>
 
+            <!-- Nhóm chat của công việc (tạo chủ động) -->
+            <div id="task-drawer-chat-wrapper" class="hidden bg-slate-50/80 px-4 py-2.5 rounded-xl border border-slate-200/80 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span class="text-slate-600 flex items-center gap-1.5 min-w-0">
+                    <i class="ph-bold ph-chats-circle text-teal-600 text-base shrink-0"></i>
+                    <span id="task-drawer-chat-text" class="truncate">Thảo luận riêng cho công việc này trong một nhóm chat.</span>
+                </span>
+                <button type="button" id="btn-task-chat-room" onclick="onTaskChatRoomClick()" class="px-3 min-h-[44px] lg:min-h-[34px] bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs">
+                    <i class="ph-bold ph-chats-circle text-sm"></i>
+                    <span id="btn-task-chat-room-text">Tạo nhóm chat cho công việc này</span>
+                </button>
+            </div>
+
             <!-- 4. Optional Logistics Context -->
             <div id="task-drawer-context-wrapper" class="hidden bg-teal-50/50 p-3 rounded-xl border border-teal-100 text-xs flex items-center justify-between">
                 <div class="flex items-center gap-2 text-teal-900">

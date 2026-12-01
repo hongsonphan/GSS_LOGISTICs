@@ -309,6 +309,7 @@ class OfficeTaskDetailAPIView(views.APIView):
 
         data = request.data
         changes = []
+        old_assignee_id = task.assignee_id
 
         if 'title' in data and data['title'] != task.title:
             changes.append(f"Tiêu đề: {task.title} ➔ {data['title']}")
@@ -341,6 +342,10 @@ class OfficeTaskDetailAPIView(views.APIView):
                 pass
 
         task.save()
+
+        if task.chat_room_id and any(c.startswith('Người thực hiện') for c in changes):
+            from apps.collaboration.task_chat import sync_task_room_participants
+            sync_task_room_participants(task, remove_user_ids=[old_assignee_id] if old_assignee_id else [])
 
         if changes:
             TaskActivityLog.objects.create(

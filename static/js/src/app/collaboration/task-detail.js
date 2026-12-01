@@ -437,6 +437,8 @@ async function openTaskDetailDrawer(taskId) {
             }
         }
 
+        if (typeof renderTaskChatRoomButton === 'function') renderTaskChatRoomButton(t);
+
         // Progress & Checklist
         updateDrawerProgress(t.progress_percent || 0);
         renderDrawerChecklists(t.checklists || []);

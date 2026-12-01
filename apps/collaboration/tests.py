@@ -290,7 +290,7 @@ class CollaborationTestSuite(TestCase):
         self.assertEqual(res_rooms.status_code, 200)
         rooms = res_rooms.json()['data']
         self.assertTrue(len(rooms) > 0)
-        all_hands_room = rooms[0]
+        all_hands_room = next(r for r in rooms if r['room_type'] == RoomType.COMPANY)  # kênh toàn công ty: ai cũng đọc được
 
         # 2. Gửi tin nhắn vào kênh chung
         res_send = self.client.post(f'/api/collaboration/chat/rooms/{all_hands_room["id"]}/messages/', {
@@ -883,3 +883,306 @@ class CollaborationTestSuite(TestCase):
                 self.assertIn('inline', res_media.headers.get('Content-Disposition', ''))
                 for closer in getattr(res_media, '_resource_closers', []):
                     closer()
+
+
+class TaskChatRoomAndMentionTests(CollaborationTestSuite):
+    """Nhóm chat của công việc tạo chủ động (không tự sinh), kiểm quyền gửi tin và thông báo nhắc tên (@)."""
+
+    def _create_task(self, **extra):
+        payload = {
+            'title': 'Đối chiếu cược container', 'department': Department.DISPATCH,
+            'assignee_id': self.staff_dispatcher_user.id,
+            'followers_ids': [self.accountant_user.id],
+        }
+        payload.update(extra)
+        res = self.client.post('/api/collaboration/tasks/', payload, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        return OfficeTask.objects.get(id=res.json()['data']['id'])
+
+    def _task_with_room(self, **extra):
+        """Tạo công việc rồi chủ động tạo nhóm chat (người đang đăng nhập là chủ nhóm)."""
+        task = self._create_task(**extra)
+        res = self.client.post(f'/api/collaboration/tasks/{task.id}/chat-room/', {}, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        task.refresh_from_db()
+        return task
+
+    def test_create_task_does_not_auto_create_room(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._create_task()
+        self.assertIsNone(task.chat_room_id)
+        self.assertFalse(ChatRoom.objects.filter(room_type=RoomType.GROUP).exists())
+
+    def test_create_room_from_task_defaults_members_and_name(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        self.assertEqual(task.chat_room.room_type, RoomType.GROUP)
+        self.assertEqual(task.chat_room.created_by_id, self.dispatcher_user.id)
+        self.assertTrue(task.chat_room.name.startswith(task.code))
+        member_ids = set(ChatParticipant.objects.filter(room=task.chat_room).values_list('user_id', flat=True))
+        self.assertEqual(member_ids, {self.dispatcher_user.id, self.staff_dispatcher_user.id, self.accountant_user.id})
+        # Chi tiết công việc báo có nhóm để UI hiện "Mở nhóm"
+        detail = self.client.get(f'/api/collaboration/tasks/{task.id}/').json()['data']
+        self.assertEqual(detail['chat_room_info']['id'], task.chat_room_id)
+
+    def test_create_room_from_task_with_extra_members_and_custom_name(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._create_task()
+        res = self.client.post(
+            f'/api/collaboration/tasks/{task.id}/chat-room/',
+            {'name': 'Nhóm đối chiếu', 'member_ids': [self.hr_user.id]}, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        task.refresh_from_db()
+        self.assertEqual(task.chat_room.name, 'Nhóm đối chiếu')
+        member_ids = set(ChatParticipant.objects.filter(room=task.chat_room).values_list('user_id', flat=True))
+        self.assertIn(self.hr_user.id, member_ids)
+
+    def test_create_room_from_task_twice_returns_existing(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        room_id = task.chat_room_id
+        res = self.client.post(f'/api/collaboration/tasks/{task.id}/chat-room/', {}, content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.json()['created'])
+        self.assertEqual(res.json()['data']['id'], room_id)
+        self.assertEqual(ChatRoom.objects.filter(room_type=RoomType.GROUP).count(), 1)
+
+    def test_assignee_can_create_room_but_outsider_gets_403(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._create_task()
+        self.client.force_login(self.hr_user)
+        res = self.client.post(f'/api/collaboration/tasks/{task.id}/chat-room/', {}, content_type='application/json')
+        self.assertEqual(res.status_code, 403)
+        task.refresh_from_db()
+        self.assertIsNone(task.chat_room_id)
+        self.client.force_login(self.staff_dispatcher_user)
+        res = self.client.post(f'/api/collaboration/tasks/{task.id}/chat-room/', {}, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+
+    def test_reassign_syncs_participants(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        res = self.client.put(
+            f'/api/collaboration/tasks/{task.id}/', {'assignee_id': self.hr_user.id}, content_type='application/json')
+        self.assertEqual(res.status_code, 200, res.content)
+        member_ids = set(ChatParticipant.objects.filter(room=task.chat_room).values_list('user_id', flat=True))
+        self.assertIn(self.hr_user.id, member_ids)
+        self.assertNotIn(self.staff_dispatcher_user.id, member_ids)
+
+    def test_reassign_without_room_does_not_create_one(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._create_task()
+        res = self.client.put(
+            f'/api/collaboration/tasks/{task.id}/', {'assignee_id': self.hr_user.id}, content_type='application/json')
+        self.assertEqual(res.status_code, 200, res.content)
+        task.refresh_from_db()
+        self.assertIsNone(task.chat_room_id)
+        self.assertFalse(ChatRoom.objects.filter(room_type=RoomType.GROUP).exists())
+
+    def test_reassign_keeps_manually_added_members(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._create_task()
+        self.client.post(
+            f'/api/collaboration/tasks/{task.id}/chat-room/', {'member_ids': [self.director_user.id]},
+            content_type='application/json')
+        task.refresh_from_db()
+        self.client.put(
+            f'/api/collaboration/tasks/{task.id}/', {'assignee_id': self.hr_user.id}, content_type='application/json')
+        member_ids = set(ChatParticipant.objects.filter(room=task.chat_room).values_list('user_id', flat=True))
+        self.assertIn(self.director_user.id, member_ids)
+
+    def test_non_member_cannot_post_to_group_room(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        self.client.force_login(self.hr_user)
+        res = self.client.post(f'/api/collaboration/chat/rooms/{task.chat_room_id}/messages/', {'content': 'xin chào'})
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(ChatMessage.objects.filter(room=task.chat_room).exists())
+
+    def test_non_member_cannot_read_group_messages(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        url = f'/api/collaboration/chat/rooms/{task.chat_room_id}/messages/'
+        self.client.post(url, {'content': 'nội bộ'})
+        self.client.force_login(self.hr_user)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(f'/api/collaboration/chat/rooms/{task.chat_room_id}/mark-read/').status_code, 403)
+        # Người ngoài không được tự thành thành viên qua GET/mark-read
+        self.assertFalse(ChatParticipant.objects.filter(room=task.chat_room, user=self.hr_user).exists())
+        self.client.force_login(self.staff_dispatcher_user)
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.json()['messages']), 1)
+
+    def test_member_posts_and_mention_notifies_tagged_user_only(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        res = self.client.post(
+            f'/api/collaboration/chat/rooms/{task.chat_room_id}/messages/',
+            {'content': 'Nhờ @Phạm Điều Độ Viên kiểm tra giúp, @hr_test không thuộc nhóm', 'related_task_id': task.id})
+        self.assertEqual(res.status_code, 201, res.content)
+        notes = Notification.objects.filter(notification_type=NotificationType.CHAT_MENTION)
+        self.assertEqual([n.recipient_id for n in notes], [self.staff_dispatcher_user.id])
+        self.assertEqual(notes[0].target_id, task.chat_room_id)
+
+    def test_mention_self_and_unknown_name_do_not_notify(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        res = self.client.post(
+            f'/api/collaboration/chat/rooms/{task.chat_room_id}/messages/',
+            {'content': '@Nguyễn Điều Độ nhắc mình, @Không Ai Cả'})
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(Notification.objects.filter(notification_type=NotificationType.CHAT_MENTION).exists())
+
+    def test_related_task_must_exist(self):
+        self.client.force_login(self.dispatcher_user)
+        task = self._task_with_room()
+        url = f'/api/collaboration/chat/rooms/{task.chat_room_id}/messages/'
+        self.assertEqual(self.client.post(url, {'content': 'x', 'related_task_id': 999999}).status_code, 400)
+        self.assertEqual(self.client.post(url, {'content': 'x', 'related_task_id': 'abc'}).status_code, 400)
+        task.delete()
+        self.assertEqual(self.client.post(url, {'content': 'x', 'related_task_id': task.id}).status_code, 400)
+
+    def test_company_room_open_to_everyone(self):
+        room = ChatRoom.objects.create(name='Chung', room_type=RoomType.COMPANY)
+        self.client.force_login(self.hr_user)
+        res = self.client.post(f'/api/collaboration/chat/rooms/{room.id}/messages/', {'content': 'chào cả nhà'})
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.client.get(f'/api/collaboration/chat/rooms/{room.id}/messages/').status_code, 200)
+
+
+class ChatGroupLifecycleTests(CollaborationTestSuite):
+    """Nhóm chat chủ động: tạo, thành viên, rời, giải tán (xóa mềm, gỡ liên kết công việc)."""
+
+    ROOMS = '/api/collaboration/chat/rooms/'
+
+    def _create_group(self, name='Nhóm kiểm hàng', members=None):
+        members = [self.staff_dispatcher_user.id, self.accountant_user.id] if members is None else members
+        res = self.client.post(self.ROOMS, {'name': name, 'member_ids': members}, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        return ChatRoom.all_objects.get(id=res.json()['data']['id'])
+
+    def test_create_group_owner_and_members(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group()
+        self.assertEqual(room.room_type, RoomType.GROUP)
+        self.assertEqual(room.created_by_id, self.dispatcher_user.id)
+        owner_part = ChatParticipant.objects.get(room=room, user=self.dispatcher_user)
+        self.assertTrue(owner_part.is_admin)
+        self.assertEqual(
+            set(ChatParticipant.objects.filter(room=room).values_list('user_id', flat=True)),
+            {self.dispatcher_user.id, self.staff_dispatcher_user.id, self.accountant_user.id})
+        listed = self.client.get(self.ROOMS).json()['data']
+        mine = [r for r in listed if r['id'] == room.id][0]
+        self.assertTrue(mine['can_manage'])
+        self.client.force_login(self.staff_dispatcher_user)
+        theirs = [r for r in self.client.get(self.ROOMS).json()['data'] if r['id'] == room.id][0]
+        self.assertFalse(theirs['can_manage'])
+
+    def test_create_group_validation(self):
+        self.client.force_login(self.dispatcher_user)
+        def post(payload):
+            return self.client.post(self.ROOMS, payload, content_type='application/json')
+
+        self.assertEqual(post({'name': '', 'member_ids': [self.hr_user.id]}).status_code, 400)
+        self.assertEqual(post({'name': 'X', 'member_ids': []}).status_code, 400)
+        self.assertEqual(post({'name': 'X', 'member_ids': [self.dispatcher_user.id]}).status_code, 400)
+        self.assertEqual(post({'name': 'X', 'member_ids': ['abc']}).status_code, 400)
+        self.assertEqual(post({'name': 'X', 'member_ids': [999999]}).status_code, 400)
+        self.assertFalse(ChatRoom.objects.filter(room_type=RoomType.GROUP).exists())
+
+    def test_owner_adds_and_removes_members(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group(members=[self.staff_dispatcher_user.id])
+        url = f'{self.ROOMS}{room.id}/members/'
+        res = self.client.post(url, {'user_ids': [self.hr_user.id]}, content_type='application/json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(ChatParticipant.objects.filter(room=room, user=self.hr_user).exists())
+        res = self.client.delete(f'{url}?user_id={self.hr_user.id}')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertFalse(ChatParticipant.objects.filter(room=room, user=self.hr_user).exists())
+        # Không bớt được chủ nhóm
+        self.assertEqual(self.client.delete(f'{url}?user_id={self.dispatcher_user.id}').status_code, 400)
+
+    def test_regular_member_cannot_manage_members(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group()
+        url = f'{self.ROOMS}{room.id}/members/'
+        self.client.force_login(self.staff_dispatcher_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {'user_ids': [self.hr_user.id]}, content_type='application/json').status_code, 403)
+        self.assertEqual(self.client.delete(f'{url}?user_id={self.accountant_user.id}').status_code, 403)
+        self.assertEqual(self.client.delete(f'{self.ROOMS}{room.id}/').status_code, 403)
+        # Người ngoài nhóm không xem được danh sách thành viên
+        self.client.force_login(self.hr_user)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_member_leaves_group_and_owner_cannot_leave(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group()
+        self.assertEqual(self.client.post(f'{self.ROOMS}{room.id}/leave/').status_code, 400)
+        self.client.force_login(self.staff_dispatcher_user)
+        self.assertEqual(self.client.post(f'{self.ROOMS}{room.id}/leave/').status_code, 200)
+        self.assertFalse(ChatParticipant.objects.filter(room=room, user=self.staff_dispatcher_user).exists())
+        self.assertEqual(self.client.get(f'{self.ROOMS}{room.id}/messages/').status_code, 403)
+        listed_ids = [r['id'] for r in self.client.get(self.ROOMS).json()['data']]
+        self.assertNotIn(room.id, listed_ids)
+        # Người đã rời không rời lần hai
+        self.assertEqual(self.client.post(f'{self.ROOMS}{room.id}/leave/').status_code, 403)
+
+    def test_owner_dissolves_group_soft_delete_and_unlinks_task(self):
+        self.client.force_login(self.dispatcher_user)
+        res = self.client.post('/api/collaboration/tasks/', {
+            'title': 'Việc có nhóm', 'department': Department.DISPATCH,
+            'assignee_id': self.staff_dispatcher_user.id}, content_type='application/json')
+        task = OfficeTask.objects.get(id=res.json()['data']['id'])
+        self.client.post(f'/api/collaboration/tasks/{task.id}/chat-room/', {}, content_type='application/json')
+        task.refresh_from_db()
+        room = task.chat_room
+        self.client.post(f'{self.ROOMS}{room.id}/messages/', {'content': 'còn lưu'})
+
+        res = self.client.delete(f'{self.ROOMS}{room.id}/')
+        self.assertEqual(res.status_code, 200, res.content)
+        room = ChatRoom.all_objects.get(id=room.id)
+        self.assertTrue(room.is_deleted)
+        self.assertIsNotNone(room.deleted_at)
+        # Không xóa cứng tin nhắn
+        self.assertTrue(ChatMessage.objects.filter(room=room, content='còn lưu').exists())
+        task.refresh_from_db()
+        self.assertIsNone(task.chat_room_id)
+        # Công việc lại cho phép tạo nhóm mới và chi tiết không còn nhóm cũ
+        detail = self.client.get(f'/api/collaboration/tasks/{task.id}/').json()['data']
+        self.assertIsNone(detail['chat_room_info'])
+        # Thành viên nhận thông báo, phòng biến mất khỏi danh sách và không đọc/gửi được nữa
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.staff_dispatcher_user, notification_type=NotificationType.SYSTEM, target_id=room.id).exists())
+        self.client.force_login(self.staff_dispatcher_user)
+        self.assertNotIn(room.id, [r['id'] for r in self.client.get(self.ROOMS).json()['data']])
+        self.assertEqual(self.client.get(f'{self.ROOMS}{room.id}/messages/').status_code, 404)
+        self.assertEqual(self.client.post(f'{self.ROOMS}{room.id}/messages/', {'content': 'x'}).status_code, 404)
+
+    def test_superuser_can_dissolve_but_other_member_cannot(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group()
+        self.client.force_login(self.accountant_user)
+        self.assertEqual(self.client.delete(f'{self.ROOMS}{room.id}/').status_code, 403)
+        admin = User.objects.create_superuser(username='root_test', password='Password123!')
+        self.client.force_login(admin)
+        self.assertEqual(self.client.delete(f'{self.ROOMS}{room.id}/').status_code, 200)
+        self.assertTrue(ChatRoom.all_objects.get(id=room.id).is_deleted)
+
+    def test_cannot_dissolve_system_rooms(self):
+        company_room = ChatRoom.objects.create(name='Chung', room_type=RoomType.COMPANY, created_by=self.dispatcher_user)
+        self.client.force_login(self.dispatcher_user)
+        self.assertEqual(self.client.delete(f'{self.ROOMS}{company_room.id}/').status_code, 404)
+        self.assertFalse(ChatRoom.all_objects.get(id=company_room.id).is_deleted)
+
+    def test_rename_group_owner_only(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._create_group()
+        res = self.client.patch(f'{self.ROOMS}{room.id}/', {'name': 'Tên mới'}, content_type='application/json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(ChatRoom.objects.get(id=room.id).name, 'Tên mới')
+        self.client.force_login(self.staff_dispatcher_user)
+        res = self.client.patch(f'{self.ROOMS}{room.id}/', {'name': 'Hack'}, content_type='application/json')
+        self.assertEqual(res.status_code, 403)

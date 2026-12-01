@@ -227,11 +227,12 @@ class OfficeTaskDetailSerializer(serializers.ModelSerializer):
     related_trip_code = serializers.SerializerMethodField()
     related_customer_name = serializers.SerializerMethodField()
     related_vehicle_plate = serializers.SerializerMethodField()
+    chat_room_info = serializers.SerializerMethodField()
 
     class Meta:
         model = OfficeTask
         fields = [
-            'id', 'hashid', 'code', 'title', 'description', 'department', 'priority', 'status',
+            'id', 'hashid', 'code', 'title', 'description', 'chat_room_info', 'department', 'priority', 'status',
             'assignee', 'assignee_info', 'reporter', 'reporter_info',
             'followers', 'followers_info',
             'start_date', 'due_date', 'days_remaining', 'completed_at', 'progress_percent', 'is_overdue',
@@ -245,6 +246,12 @@ class OfficeTaskDetailSerializer(serializers.ModelSerializer):
             'checklists', 'comments', 'attachments', 'activities',
             'created_at', 'updated_at'
         ]
+
+    def get_chat_room_info(self, obj):
+        room = obj.chat_room if obj.chat_room_id else None
+        if room is None or room.is_deleted:
+            return None
+        return {'id': room.id, 'name': room.name}
 
     def get_related_trip_code(self, obj):
         return obj.related_trip.trip_code if obj.related_trip else None
@@ -299,14 +306,27 @@ class ChatRoomListSerializer(serializers.ModelSerializer):
     last_message = serializers.SerializerMethodField()
     unread_count = serializers.SerializerMethodField()
     room_type_display = serializers.CharField(source='get_room_type_display', read_only=True)
+    is_group = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatRoom
         fields = [
             'id', 'name', 'room_type', 'room_type_display', 'description',
             'department', 'related_trip', 'last_message_at',
-            'last_message', 'unread_count'
+            'last_message', 'unread_count', 'created_by', 'is_group', 'can_manage'
         ]
+
+    def get_is_group(self, obj):
+        return obj.room_type == RoomType.GROUP
+
+    def get_can_manage(self, obj):
+        """Chủ nhóm hoặc quản trị được thêm/bớt thành viên và giải tán nhóm GROUP."""
+        request = self.context.get('request')
+        if obj.room_type != RoomType.GROUP or not request or not request.user.is_authenticated:
+            return False
+        from apps.collaboration.task_chat import can_manage_room
+        return can_manage_room(request.user, obj)
 
     def get_last_message(self, obj):
         msg = obj.messages.filter(is_deleted=False).order_by('-created_at').first()

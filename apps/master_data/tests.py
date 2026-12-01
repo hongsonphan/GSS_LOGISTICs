@@ -476,10 +476,19 @@ class OpeningBalanceAPITestCase(TestCase):
         add_drv = self.client.post(f'/api/master-data/subcontractors/{sub.id}/drivers/', {
             'full_name': 'Hoàng Văn D',
             'phone': '0901111004',
-            'license_number': 'FC-444'
+            'license_number': 'FC-444',
+            'citizen_id': '079123456789'
         }, format='json')
         self.assertEqual(add_drv.status_code, status.HTTP_201_CREATED)
         self.assertEqual(SubcontractorDriver.objects.filter(subcontractor=sub).count(), 4)
+        # CCCD phải được lưu, trả về ở danh sách và sửa được (dùng cho bản in Danh sách xe giao hàng)
+        new_id = add_drv.data['driver']['id']
+        self.assertEqual(SubcontractorDriver.objects.get(pk=new_id).citizen_id, '079123456789')
+        lst = self.client.get(f'/api/master-data/subcontractors/{sub.id}/drivers/')
+        self.assertIn('079123456789', [d['citizen_id'] for d in lst.data['results']])
+        upd = self.client.put(f'/api/master-data/subcontractor-drivers/{new_id}/', {'citizen_id': '079999888777'}, format='json')
+        self.assertEqual(upd.status_code, status.HTTP_200_OK)
+        self.assertEqual(SubcontractorDriver.objects.get(pk=new_id).citizen_id, '079999888777')
 
         # 6. Kiểm tra API Vehicles list & create (/api/master-data/subcontractors/<id>/vehicles/)
         veh_res = self.client.get(f'/api/master-data/subcontractors/{sub.id}/vehicles/')

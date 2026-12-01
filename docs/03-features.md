@@ -862,7 +862,7 @@ Thiết kế và quyết định: [`17-file-management.md`](17-file-management.m
 ### 23.3 Tin Nhắn Nội Bộ Trực Tiếp (In-App Team Chat)
 - **Component:** `chat_bubble.html` | **API:** `/api/collaboration/chat/`
 - **Models:** `ChatRoom`, `ChatParticipant`, `ChatMessage`, `ChatAttachment`
-- **Chức năng:** Nút nổi Chat Bubble góc phải, đếm số tin chưa đọc, kênh toàn công ty (`COMPANY`), kênh phòng ban (`DEPARTMENT`), kênh chat riêng 1-1 (`DIRECT`). Tối ưu Cache Polling qua `after_id` và tự động hết hạn file đính kèm sau 30 ngày để tiết kiệm dung lượng.
+- **Chức năng:** Nút nổi Chat Bubble góc phải, đếm số tin chưa đọc, kênh toàn công ty (`COMPANY`), kênh phòng ban (`DEPARTMENT`), kênh chat riêng 1-1 (`DIRECT`), nhóm chat tự tạo (`GROUP`, có chủ nhóm, thêm/bớt thành viên, rời, giải tán xóa mềm) và nhóm chat gắn với công việc (`OfficeTask.chat_room`). Gõ `@Họ tên` để nhắc tên (thông báo chuông). Mọi API phòng chat kiểm quyền thành viên (`task_chat.user_can_access_room`). Tối ưu Cache Polling qua `after_id` và tự động hết hạn file đính kèm sau 30 ngày để tiết kiệm dung lượng.
 
 ---
 

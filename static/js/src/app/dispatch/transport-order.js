@@ -478,7 +478,7 @@ th { text-align: center; background: #f2f2f2; }
 td.c { text-align: center; }
 .head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #000; padding-bottom: 8px; }
 .logo { height: 56px; width: auto; }
-.sign { display: flex; justify-content: space-around; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
+.sign { display: flex; justify-content: flex-end; padding-right: 6%; text-align: center; margin-top: 22px; min-height: 130px; page-break-inside: avoid; }
 .sign div { width: 40%; }
 </style></head><body>
 <div class="head">
@@ -496,8 +496,7 @@ td.c { text-align: center; }
 <tbody>${body || '<tr><td colspan="9" class="c">Chưa có container</td></tr>'}</tbody>
 </table>
 <div class="sign">
-    <div><b>ĐẠI DIỆN NHÀ XE</b><br>${toEsc(data.subcontractor || '')}<br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
-    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Ký, ghi rõ họ tên &amp; đóng dấu)</i></div>
+    <div><b>${toEsc((co.company_name || '').toUpperCase())}</b><br><i>(Chữ ký số)</i></div>
 </div>
 </body></html>`;
 

@@ -1206,12 +1206,13 @@ function injectMasterDataModalFields(data) {
                             <tr>
                                 <th class="py-2 px-3">Họ & Tên Tài Xế</th>
                                 <th class="py-2 px-3">Số Điện Thoại</th>
+                                <th class="py-2 px-3">Số CCCD</th>
                                 <th class="py-2 px-3">Số GPLX</th>
                                 <th class="py-2 px-2.5 text-center w-24">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody id="sub-drivers-tbody" class="divide-y divide-slate-100">
-                            <tr><td colspan="4" class="text-center py-3 text-slate-400"><i class="ph ph-spinner animate-spin mr-1"></i> Đang tải danh sách tài xế...</td></tr>
+                            <tr><td colspan="5" class="text-center py-3 text-slate-400"><i class="ph ph-spinner animate-spin mr-1"></i> Đang tải danh sách tài xế...</td></tr>
                         </tbody>
                     </table>
                 </div>

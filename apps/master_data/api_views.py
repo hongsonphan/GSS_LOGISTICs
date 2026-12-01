@@ -2274,7 +2274,9 @@ class SubcontractorDriverListCreateAPIView(MasterDataBaseAPIView):
                     'subcontractor_name': sc.name,
                     'full_name': d.full_name,
                     'phone': d.phone,
+                    'citizen_id': d.citizen_id or '',
                     'license_number': d.license_number,
+                    'license_class': d.license_class or '',
                     'notes': d.notes,
                     'is_active': d.is_active,
                     'created_at': d.created_at.strftime('%d/%m/%Y') if d.created_at else ''
@@ -2299,7 +2301,9 @@ class SubcontractorDriverListCreateAPIView(MasterDataBaseAPIView):
             subcontractor=sc,
             full_name=full_name,
             phone=phone,
+            citizen_id=str(data.get('citizen_id', '') or '').strip()[:20],
             license_number=data.get('license_number', '').strip(),
+            license_class=(str(data.get('license_class', '') or '').strip() or 'FC')[:20],
             notes=data.get('notes', '').strip(),
             is_active=bool(data.get('is_active', True))
         )
@@ -2311,6 +2315,7 @@ class SubcontractorDriverListCreateAPIView(MasterDataBaseAPIView):
                 'id': driver.id,
                 'full_name': driver.full_name,
                 'phone': driver.phone,
+                'citizen_id': driver.citizen_id,
                 'license_number': driver.license_number
             }
         }, status=status.HTTP_201_CREATED)
@@ -2335,8 +2340,12 @@ class SubcontractorDriverDetailAPIView(MasterDataBaseAPIView):
             driver.full_name = data['full_name'].strip()
         if 'phone' in data:
             driver.phone = data['phone'].strip()
+        if 'citizen_id' in data:
+            driver.citizen_id = str(data['citizen_id'] or '').strip()[:20]
         if 'license_number' in data:
             driver.license_number = data['license_number'].strip()
+        if 'license_class' in data and str(data['license_class'] or '').strip():
+            driver.license_class = str(data['license_class']).strip()[:20]
         if 'notes' in data:
             driver.notes = data['notes'].strip()
         if 'is_active' in data:
@@ -2350,6 +2359,7 @@ class SubcontractorDriverDetailAPIView(MasterDataBaseAPIView):
                 'id': driver.id,
                 'full_name': driver.full_name,
                 'phone': driver.phone,
+                'citizen_id': driver.citizen_id,
                 'license_number': driver.license_number,
                 'is_active': driver.is_active
             }
@@ -2365,8 +2375,12 @@ class SubcontractorDriverDetailAPIView(MasterDataBaseAPIView):
             driver.full_name = data['full_name'].strip()
         if 'phone' in data:
             driver.phone = data['phone'].strip()
+        if 'citizen_id' in data:
+            driver.citizen_id = str(data['citizen_id'] or '').strip()[:20]
         if 'license_number' in data:
             driver.license_number = data['license_number'].strip()
+        if 'license_class' in data and str(data['license_class'] or '').strip():
+            driver.license_class = str(data['license_class']).strip()[:20]
         if 'notes' in data:
             driver.notes = data['notes'].strip()
         if 'is_active' in data:
@@ -2380,6 +2394,7 @@ class SubcontractorDriverDetailAPIView(MasterDataBaseAPIView):
                 'id': driver.id,
                 'full_name': driver.full_name,
                 'phone': driver.phone,
+                'citizen_id': driver.citizen_id,
                 'license_number': driver.license_number,
                 'is_active': driver.is_active
             }

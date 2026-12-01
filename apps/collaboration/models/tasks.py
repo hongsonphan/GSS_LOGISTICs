@@ -164,6 +164,15 @@ class OfficeTask(PublicIdModel, CompanyOwnedModel, TimeStampedModel, SoftDeleteM
         verbose_name="Đầu xe / Rơ-moóc liên quan"
     )
 
+    chat_room = models.ForeignKey(
+        'collaboration.ChatRoom',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='office_tasks',
+        verbose_name="Phòng chat của công việc"
+    )
+
     class Meta:
         verbose_name = "Công việc Văn phòng"
         verbose_name_plural = "Quản lý Giao việc"

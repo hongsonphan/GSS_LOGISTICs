@@ -153,8 +153,11 @@ async function loadChatRooms() {
             return;
         }
 
+        chatRoomsCache = {};
+        json.data.forEach(r => { chatRoomsCache[r.id] = r; });
+
         listEl.innerHTML = json.data.map(r => `
-            <div onclick="openChatRoom(${r.id}, '${escapeHtml(r.name)}')" class="p-3 bg-white rounded-xl border border-slate-200/80 hover:border-teal-400 hover:bg-teal-50/40 transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group">
+            <div onclick="openChatRoomById(${r.id})" class="p-3 bg-white rounded-xl border border-slate-200/80 hover:border-teal-400 hover:bg-teal-50/40 transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group">
                 <div class="flex items-center gap-3 overflow-hidden">
                     <div class="w-9 h-9 rounded-xl ${r.room_type === 'COMPANY' ? 'bg-teal-700 text-white' : (r.room_type === 'DEPARTMENT' ? 'bg-sky-600 text-white' : 'bg-slate-700 text-white')} flex items-center justify-center shrink-0 text-sm font-bold shadow-2xs">
                         <i class="${r.room_type === 'COMPANY' ? 'ph-bold ph-buildings' : (r.room_type === 'DEPARTMENT' ? 'ph-bold ph-users-three' : 'ph-bold ph-chat-teardrop-text')}"></i>
@@ -187,6 +190,7 @@ function showChatRoomsList() {
     document.getElementById('chat-rooms-view').classList.remove('hidden');
     document.getElementById('chat-messages-view').classList.add('hidden');
     document.getElementById('chat-btn-back-rooms').classList.add('hidden');
+    document.getElementById('chat-btn-room-members')?.classList.add('hidden');
 
     document.getElementById('chat-header-title').textContent = 'Trò Chuyện Nội Bộ';
     document.getElementById('chat-header-subtitle').textContent = 'Văn phòng Giải Pháp Xanh';
@@ -204,6 +208,8 @@ async function openChatRoom(roomId, roomTitle) {
 
     document.getElementById('chat-header-title').textContent = roomTitle;
     document.getElementById('chat-header-subtitle').textContent = 'Đang trực tuyến';
+    const membersBtn = document.getElementById('chat-btn-room-members');
+    if (membersBtn) membersBtn.classList.toggle('hidden', !(chatRoomsCache[roomId] && chatRoomsCache[roomId].is_group));
 
     const scrollEl = document.getElementById('chat-messages-scroll');
     scrollEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400"><i class="ph ph-spinner ph-spin text-base mr-1"></i>Đang tải tin nhắn...</div>';
@@ -229,7 +235,14 @@ async function pollChatMessages(isPeriodic = true) {
         const url = `/api/collaboration/chat/rooms/${chatActiveRoomId}/messages/?after_id=${chatLatestMessageId}`;
         const res = await authFetch(url, { headers: getAuthHeaders() });
         const json = await res.json();
-        if (!json.success) return;
+        if (!json.success) {
+            // Phòng đã giải tán hoặc mình không còn là thành viên: dừng đồng bộ và quay về danh sách
+            if (res.status === 403 || res.status === 404) {
+                showToast('warning', json.message || 'Bạn không còn trong phòng chat này.');
+                showChatRoomsList();
+            }
+            return;
+        }
 
         const scrollEl = document.getElementById('chat-messages-scroll');
         if (!isPeriodic) {
