@@ -23,27 +23,24 @@
             </p>
         </div>
 
-        <!-- Thẻ 2: Đội Ngũ Tài Xế Container (Bấm vào để lọc Bác tài) -->
-        <div onclick="if(window.filterHRRole){filterHRRole('DRIVER');}else{switchHRSubTab('directory');}" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-teal-600 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để xem danh sách Bác Tài Vận Tải">
+        <!-- Thẻ 2: Hồ sơ cần bổ sung (thiếu CCCD / ngân hàng / ngày sinh) -->
+        <div onclick="filterIncompleteEmployees()" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-amber-500 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để lọc hồ sơ còn thiếu thông tin">
             <div>
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-[13px] font-bold text-slate-500 uppercase tracking-wider">Đội Ngũ Tài Xế</span>
-                    <span class="text-xs font-bold text-teal-800 bg-teal-100/70 border border-teal-300 px-2 py-0.5 rounded-full flex items-center gap-1 font-heading">
-                        <i class="ph-bold ph-steering-wheel"></i> Bác Tài Tuyến
-                    </span>
+                    <span class="text-[13px] font-bold text-slate-500 uppercase tracking-wider">Hồ Sơ Cần Bổ Sung</span>
+                    <i class="ph-bold ph-clipboard-text text-amber-600 text-lg"></i>
                 </div>
-                <p class="text-3xl font-black text-teal-800 tabular-nums font-heading tracking-tight mt-1">
-                    <span id="hr-kpi-drivers">0</span> <span class="text-sm font-bold text-teal-600 font-sans">Tài xế</span>
+                <p class="text-3xl font-black text-amber-700 tabular-nums font-heading tracking-tight mt-1">
+                    <span id="hr-kpi-incomplete">0</span> <span class="text-sm font-bold text-amber-600 font-sans">Hồ sơ</span>
                 </p>
             </div>
-            <p class="text-xs text-slate-500 font-medium mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" title="Hiện trường & tình trạng sẵn sàng">
-                <i class="ph-bold ph-steering-wheel text-teal-600 text-xs shrink-0"></i>
-                <span id="hr-card-drivers-line1">-- Trên tuyến</span> <span class="text-slate-300">·</span> <span id="hr-card-drivers-line2">-- Sẵn sàng</span>
+            <p class="text-xs text-slate-500 font-medium mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" title="Thiếu CCCD, tài khoản ngân hàng hoặc ngày sinh">
+                <span id="hr-card-incomplete-line1">-- thiếu CCCD · -- thiếu ngân hàng</span>
             </p>
         </div>
 
         <!-- Thẻ 3: Khối Văn Phòng & Điều Độ (Bấm vào để lọc Văn phòng) -->
-        <div onclick="if(window.filterHRRole){filterHRRole('OFFICE');}else{switchHRSubTab('directory');}" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-blue-600 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để xem danh sách Khối Văn Phòng & Vận Hành">
+        <div onclick="switchHRSubTab('directory')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-blue-600 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để xem danh sách Khối Văn Phòng & Vận Hành">
             <div>
                 <div class="flex items-center justify-between mb-1.5">
                     <span class="text-[13px] font-bold text-slate-500 uppercase tracking-wider">Văn Phòng & Điều Độ</span>
@@ -62,10 +59,10 @@
         </div>
 
         <!-- Thẻ 4: Cảnh báo Hạn GPLX & Hợp Đồng (Bấm vào để lọc cảnh báo) -->
-        <div onclick="filterExpiringItems()" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-rose-600 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để lọc nhân sự sắp hoặc quá hạn GPLX, HĐLĐ">
+        <div onclick="filterExpiringItems()" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs border-l-4 border-l-rose-600 hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between cursor-pointer group" title="Bấm vào để xem nhân sự sắp hoặc quá hạn GPLX">
             <div>
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-[13px] font-bold text-slate-500 uppercase tracking-wider">Cảnh Báo Hạn (30N)</span>
+                    <span class="text-[13px] font-bold text-slate-500 uppercase tracking-wider">Cảnh Báo Hạn GPLX (30N)</span>
                     <span class="text-xs font-bold text-rose-800 bg-rose-100/70 border border-rose-300 px-2 py-0.5 rounded-full flex items-center gap-1 font-heading">
                         <i class="ph-bold ph-bell-ringing"></i> GPLX
                     </span>
@@ -76,7 +73,7 @@
             </div>
             <p class="text-xs text-slate-500 font-medium mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" title="Hạn bằng lái xe">
                 <i class="ph-bold ph-bell-ringing text-rose-600 text-xs shrink-0"></i>
-                <span id="hr-card-compliance-line1" class="text-rose-700 font-bold">0 GPLX</span> <span class="text-slate-300">·</span> <span id="hr-card-compliance-line2" class="text-amber-700 font-bold">0 HĐLĐ</span>
+                <span id="hr-card-compliance-line1" class="text-rose-700 font-bold">0 GPLX</span> <span class="text-slate-300">·</span> <span id="hr-card-compliance-line2" class="text-amber-700 font-bold">0 quá hạn</span>
             </p>
         </div>
 
@@ -90,6 +87,41 @@
                 class="hr-tab-btn active h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-teal-600 bg-teal-50/70 text-teal-900 shadow-2xs box-border whitespace-nowrap">
                 <i class="ph-bold ph-address-book text-base text-teal-600"></i>
                 <span>1. Hồ Sơ Nhân Sự</span>
+            </button>
+            <button data-access="hr_contract" onclick="switchHRSubTab('contracts')" id="hr-tab-contracts-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-file-text text-base text-teal-600"></i>
+                <span>2. Hợp Đồng</span>
+            </button>
+            <button data-access="hr_attendance" onclick="switchHRSubTab('attendance')" id="hr-tab-attendance-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-calendar-check text-base text-teal-600"></i>
+                <span>3. Chấm Công</span>
+            </button>
+            <button data-access="payroll" onclick="switchHRSubTab('payroll')" id="hr-tab-payroll-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-money text-base text-teal-600"></i>
+                <span>4. Bảng Lương</span>
+            </button>
+            <button data-access="hr_policy" onclick="switchHRSubTab('policy')" id="hr-tab-policy-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-sliders text-base text-teal-600"></i>
+                <span>5. Chính Sách</span>
+            </button>
+            <button data-access="hr_leave" onclick="switchHRSubTab('leave')" id="hr-tab-leave-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-calendar-x text-base text-teal-600"></i>
+                <span>6. Nghỉ Phép</span>
+            </button>
+            <button data-access="hr_recruit" onclick="switchHRSubTab('recruit')" id="hr-tab-recruit-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-user-plus text-base text-teal-600"></i>
+                <span>7. Tuyển Dụng</span>
+            </button>
+            <button data-access="hr_assets" onclick="switchHRSubTab('assets')" id="hr-tab-assets-btn"
+                class="hr-tab-btn h-10 px-3.5 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-1.5 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border whitespace-nowrap">
+                <i class="ph-bold ph-laptop text-base text-teal-600"></i>
+                <span>8. Tài Sản</span>
             </button>
 
 
@@ -310,6 +342,9 @@
 
 
 
+
+        {% include 'views/view_personnel_h4.html' %}
+        {% include 'views/view_personnel_h5.html' %}
     </div>
 
 </div>

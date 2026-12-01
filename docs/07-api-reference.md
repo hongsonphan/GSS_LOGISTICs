@@ -27,7 +27,34 @@
 | `GET/POST` | `/api/personnel/employees/` | `EmployeeListCreateAPIView` | Danh sách & Khai báo nhân sự 360° |
 | `GET/PUT/DEL`| `/api/personnel/employees/{id}/` | `EmployeeDetailAPIView` | Chi tiết, cập nhật & tạm ngưng nhân sự |
 | `GET` | `/api/personnel/stats/` | `EmployeeStatsAPIView` | Thống kê cơ cấu nhân sự & cảnh báo hạn |
-| `GET/POST` | `/api/personnel/dependents/` | `EmployeeDependentListCreateAPIView` | Danh sách & thêm người phụ thuộc |
+| `GET/POST` | `/api/personnel/employees/{id}/dependents/` | `EmployeeDependentListCreateAPIView` | Người phụ thuộc của nhân sự (quyền Nhân sự) |
+| `PUT/DEL` | `/api/personnel/employees/{id}/dependents/{public_id}/` | `EmployeeDependentDetailAPIView` | Sửa / xoá mềm người phụ thuộc |
+| `GET/POST` | `/api/personnel/leave-requests/` | `LeaveListCreateAPIView` | Đơn nghỉ (mọi nhân viên: của mình; quyền `hr_leave`: toàn công ty) |
+| `GET` | `/api/personnel/leave-requests/summary/?year=` | `LeaveSummaryAPIView` | Tổng ngày nghỉ đã duyệt theo năm |
+| `POST` | `/api/personnel/leave-requests/{public_id}/review/` | `LeaveReviewAPIView` | Duyệt / từ chối (`action`, `note`); quyền Duyệt `hr_leave` |
+| `POST` | `/api/personnel/leave-requests/{public_id}/cancel/` | `LeaveCancelAPIView` | Huỷ đơn (người tạo khi chờ duyệt; nhân sự khi chưa bắt đầu) |
+| `GET/POST` | `/api/personnel/job-openings/` · `{public_id}/` | `OpeningListCreateAPIView`, `OpeningDetailAPIView` | Vị trí tuyển dụng (`hr_recruit`) |
+| `GET/POST` | `/api/personnel/candidates/` · `{public_id}/` | `CandidateListCreateAPIView`, `CandidateDetailAPIView` | Ứng viên; PUT `stage` để chuyển giai đoạn |
+| `GET/POST` | `/api/personnel/assets/` · `{public_id}/` | `AssetListCreateAPIView`, `AssetDetailAPIView` | Tài sản cấp phát (`hr_assets`); GET chi tiết kèm lịch sử |
+| `POST` | `/api/personnel/assets/{public_id}/assign/` · `return/` | `AssetAssignAPIView`, `AssetReturnAPIView` | Cấp phát (`employee_code`) / thu hồi (`lost` = mất hỏng) |
+| `GET/PUT` | `/api/personnel/hr-settings/` | `HRSettingsAPIView` | Số ngày phép năm mặc định (`hr_policy`) |
+| `GET` | `/api/personnel/leave-requests/balance/?year=&employee_code=` | `LeaveBalanceAPIView` | Số dư phép năm (của mình; người khác cần `hr_leave`) |
+| `GET/POST` | `/api/personnel/contracts/` · `{public_id}/` | `ContractListCreateAPIView`, `ContractDetailAPIView` | Hợp đồng lao động (`hr_contract`); PUT chỉ sửa điều khoản khi còn dự thảo |
+| `POST` | `/api/personnel/contracts/{public_id}/activate/` · `terminate/` | `ContractActivateAPIView`, `ContractTerminateAPIView` | Kích hoạt / chấm dứt (quyền Duyệt; chấm dứt cần `date`, `reason`) |
+| `POST/DEL` | `/api/personnel/contracts/{public_id}/appendices/` · `{appendix_id}/` | `AppendixCreateAPIView`, `AppendixDetailAPIView` | Lập / xoá phụ lục |
+| `GET` | `/api/personnel/contracts/expiring/?days=30` | `ContractExpiringAPIView` | Hợp đồng sắp / đã hết hạn |
+| `GET` | `/api/personnel/attendance/?month=YYYY-MM` | `AttendanceMonthAPIView` | Bảng công tháng (lưới) |
+| `PUT` | `/api/personnel/attendance/day/` | `AttendanceDayAPIView` | Chấm / xoá một ô (`employee_code`, `date`, `code`, `overtime_hours`) |
+| `POST` | `/api/personnel/attendance/autofill/` | `AttendanceAutofillAPIView` | Điền công tháng (`month`, `holidays[]`) |
+| `GET/POST` | `/api/personnel/payroll-policies/` · `{public_id}/` | `PolicyListCreateAPIView`, `PolicyDetailAPIView` | Chính sách lương + biểu thuế (`hr_policy`) |
+| `POST` | `/api/personnel/payroll-policies/{public_id}/confirm/` | `PolicyConfirmAPIView` | Xác nhận chính sách (quyền Duyệt) |
+| `GET/POST` | `/api/personnel/payroll-periods/` · `{public_id}/` | `PeriodListCreateAPIView`, `PeriodDetailAPIView` | Kỳ lương (`payroll`); GET chi tiết kèm phiếu |
+| `POST` | `/api/personnel/payroll-periods/{public_id}/calculate/` | `PeriodCalculateAPIView` | Tính lương (`assume_full_attendance`) |
+| `POST` | `/api/personnel/payroll-periods/{public_id}/status/` | `PeriodStatusAPIView` | Đổi trạng thái (`status`, `payment_method`, `paid_date`); quyền Duyệt |
+| `GET` | `/api/personnel/payroll-periods/{public_id}/bank-export/` | `PeriodBankExportAPIView` | CSV chuyển khoản (kỳ đã chốt) |
+| `GET` | `/api/personnel/payroll-slips/{public_id}/` | `SlipDetailAPIView` | Phiếu lương chi tiết |
+| `POST/DEL` | `/api/personnel/payroll-slips/{public_id}/lines/` · `{line_id}/` | `SlipLineCreateAPIView`, `SlipLineDetailAPIView` | Khoản điều chỉnh thủ công (chỉ khi kỳ Dự thảo) |
+Lưu ý: ngày trong phản hồi dạng `dd/mm/yyyy`; ngày gửi lên dùng `YYYY-MM-DD`.
 | `GET/POST` | `/api/personnel/contracts/` | `LaborContractListCreateAPIView` | Hợp đồng lao động & cảnh báo hạn |
 | `POST` | `/api/personnel/appendices/` | `ContractAppendixListCreateAPIView` | Thêm phụ lục hợp đồng lao động |
 | `GET/PUT` | `/api/personnel/policy-config/` | `PayrollPolicyConfigAPIView` | Tham số giảm trừ gia cảnh & ngày công |

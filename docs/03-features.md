@@ -484,6 +484,8 @@ READY → ARRIVED_AT_PICKUP → LOADED_ON_VEHICLE → ARRIVED_AT_DELIVERY
 
 ## 11. Phân hệ 10: Nhân sự & Lương chuyến
 
+> **Hiện trạng GSS (01/12/2026):** đã có đủ Hồ sơ nhân sự + người phụ thuộc, Hợp đồng + phụ lục, Chấm công, Chính sách lương, Bảng lương (hạch toán sổ cái), Nghỉ phép (cài đặt ngày phép, «Đơn nghỉ của tôi»), Tuyển dụng, Tài sản cấp phát: xem `CHANGELOG.md`, mục C6.0 sổ tay. Công thức lương GSS khác bản BIM mô tả bên dưới: **không có lương chuyến tài xế**, chính sách theo công ty, thực lĩnh không ép về 0 (xem `18-hr-admin-research.md`).
+
 **View:** `view_personnel.html` | **API:** `GET /api/personnel/`
 
 ### 11.1 Trình Tự Nghiệp Vụ Quản Trị Nhân Sự & Tiền Lương 4 Giai Đoạn Liên Hoàn:

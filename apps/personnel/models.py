@@ -1,6 +1,8 @@
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
-from core.models import CompanyOwnedModel, TimeStampedModel, SoftDeleteModel
+from django.utils import timezone
+from core.models import CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel
 
 class Department(models.TextChoices):
     ADMIN_ACC = 'ADMIN_ACC', 'Phòng Hành Chính & Kế Toán'
@@ -88,6 +90,7 @@ class Employee(CompanyOwnedModel, TimeStampedModel, SoftDeleteModel):
     # Thông tin việc làm
     join_date = models.DateField(null=True, blank=True, help_text="Ngày bắt đầu làm việc")
     resign_date = models.DateField(null=True, blank=True, help_text="Ngày thôi việc (nếu có)")
+    annual_leave_days = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True, help_text="Số ngày phép năm riêng của nhân viên; trống = theo cài đặt công ty")
 
     # Thông tin chuyên môn cho tài xế
     license_number = models.CharField(max_length=50, blank=True, help_text="Số giấy phép lái xe (hạng C, FC)")
@@ -224,3 +227,459 @@ class Employee(CompanyOwnedModel, TimeStampedModel, SoftDeleteModel):
     @property
     def active_job_title(self):
         return self.get_role_display()
+
+
+class DependentRelationship(models.TextChoices):
+    CHILD = 'CHILD', 'Con'
+    SPOUSE = 'SPOUSE', 'Vợ / Chồng'
+    FATHER = 'FATHER', 'Cha'
+    MOTHER = 'MOTHER', 'Mẹ'
+    OTHER = 'OTHER', 'Khác'
+
+
+class EmployeeDependent(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Người phụ thuộc đăng ký giảm trừ gia cảnh thuế TNCN. Chỉ xoá mềm; `end_date` để trống = chưa kết thúc."""
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='dependents')
+    full_name = models.CharField(max_length=100)
+    relationship = models.CharField(max_length=10, choices=DependentRelationship.choices, default=DependentRelationship.CHILD)
+    national_id = models.CharField(max_length=20, blank=True, help_text="CCCD hoặc số giấy khai sinh")
+    date_of_birth = models.DateField(null=True, blank=True)
+    tax_id = models.CharField(max_length=20, blank=True, help_text="Mã số thuế người phụ thuộc")
+    start_date = models.DateField(help_text="Tháng bắt đầu tính giảm trừ")
+    end_date = models.DateField(null=True, blank=True, help_text="Tháng kết thúc giảm trừ; trống = chưa kết thúc")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-start_date', 'full_name']
+
+    def __str__(self):
+        return f"{self.full_name} ({self.get_relationship_display()}) - {self.employee.code}"
+
+    def save(self, *args, **kwargs):
+        if self.full_name:
+            self.full_name = self.full_name.strip().upper()
+        super().save(*args, **kwargs)
+
+
+# ==============================================================================
+# H5 – NGHỈ PHÉP, TUYỂN DỤNG, TÀI SẢN CẤP PHÁT
+# ==============================================================================
+
+class LeaveType(models.TextChoices):
+    ANNUAL = 'ANNUAL', 'Phép năm'
+    SICK = 'SICK', 'Nghỉ ốm'
+    UNPAID = 'UNPAID', 'Nghỉ không lương'
+    MATERNITY = 'MATERNITY', 'Thai sản'
+    PERSONAL = 'PERSONAL', 'Việc riêng có lương (cưới, hiếu, hỉ)'
+    OTHER = 'OTHER', 'Khác'
+
+
+class LeaveStatus(models.TextChoices):
+    PENDING = 'PENDING', 'Chờ duyệt'
+    APPROVED = 'APPROVED', 'Đã duyệt'
+    REJECTED = 'REJECTED', 'Từ chối'
+    CANCELLED = 'CANCELLED', 'Đã huỷ'
+
+
+class LeaveRequest(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Đơn xin nghỉ. Trạng thái chỉ đổi qua `apps.personnel.hr_service` (duyệt / từ chối / huỷ)."""
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='leave_requests')
+    leave_type = models.CharField(max_length=12, choices=LeaveType.choices, default=LeaveType.ANNUAL)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    half_day = models.BooleanField(default=False, help_text="Nghỉ nửa ngày (chỉ khi start = end)")
+    days = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal('1.0'), help_text="Số ngày nghỉ, do hệ thống tính")
+    reason = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=LeaveStatus.choices, default=LeaveStatus.PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-start_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.employee.code} {self.start_date}→{self.end_date} ({self.get_status_display()})"
+
+
+class JobOpeningStatus(models.TextChoices):
+    OPEN = 'OPEN', 'Đang tuyển'
+    ON_HOLD = 'ON_HOLD', 'Tạm dừng'
+    CLOSED = 'CLOSED', 'Đã đóng'
+
+
+class JobOpening(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Vị trí tuyển dụng."""
+    title = models.CharField(max_length=150)
+    department = models.CharField(max_length=20, choices=Department.choices, default=Department.DISPATCH)
+    headcount = models.PositiveSmallIntegerField(default=1, help_text="Số lượng cần tuyển")
+    status = models.CharField(max_length=10, choices=JobOpeningStatus.choices, default=JobOpeningStatus.OPEN, db_index=True)
+    description = models.TextField(blank=True)
+    opened_date = models.DateField(default=timezone.localdate)
+    closed_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-opened_date', 'title']
+
+    def __str__(self):
+        return self.title
+
+
+class CandidateStage(models.TextChoices):
+    NEW = 'NEW', 'Mới nhận'
+    SCREENING = 'SCREENING', 'Sơ loại'
+    INTERVIEW = 'INTERVIEW', 'Phỏng vấn'
+    OFFER = 'OFFER', 'Đề nghị nhận việc'
+    HIRED = 'HIRED', 'Đã nhận việc'
+    REJECTED = 'REJECTED', 'Loại'
+
+
+class Candidate(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Ứng viên của một vị trí. Dữ liệu cá nhân: chỉ người có quyền Tuyển dụng được xem."""
+    opening = models.ForeignKey(JobOpening, on_delete=models.PROTECT, related_name='candidates')
+    full_name = models.CharField(max_length=100)
+    phone_number = models.CharField(max_length=15, blank=True)
+    email = models.EmailField(blank=True)
+    source = models.CharField(max_length=60, blank=True, help_text="Nguồn: Zalo, giới thiệu, website...")
+    stage = models.CharField(max_length=10, choices=CandidateStage.choices, default=CandidateStage.NEW, db_index=True)
+    interview_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    hired_employee = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                       help_text="Hồ sơ nhân sự đã tạo khi nhận việc (liên kết tay)")
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.full_name} – {self.opening.title}"
+
+
+class AssetCategory(models.TextChoices):
+    LAPTOP = 'LAPTOP', 'Máy tính'
+    PHONE = 'PHONE', 'Điện thoại / SIM'
+    UNIFORM = 'UNIFORM', 'Đồng phục / BHLĐ'
+    KEY = 'KEY', 'Chìa khoá / thẻ'
+    OTHER = 'OTHER', 'Khác'
+
+
+class AssetStatus(models.TextChoices):
+    IN_STOCK = 'IN_STOCK', 'Trong kho'
+    ASSIGNED = 'ASSIGNED', 'Đang cấp phát'
+    LOST = 'LOST', 'Mất / hỏng'
+    RETIRED = 'RETIRED', 'Thanh lý'
+
+
+class CompanyAsset(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Tài sản cấp phát cho nhân viên. Trạng thái đổi qua `hr_service.assign_asset / return_asset`."""
+    code = models.CharField(max_length=20, db_index=True)
+    name = models.CharField(max_length=150)
+    category = models.CharField(max_length=10, choices=AssetCategory.choices, default=AssetCategory.OTHER)
+    serial = models.CharField(max_length=80, blank=True)
+    value = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Giá trị ghi sổ (đ), để tham khảo")
+    status = models.CharField(max_length=10, choices=AssetStatus.choices, default=AssetStatus.IN_STOCK, db_index=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['code']
+        constraints = [models.UniqueConstraint(fields=['company', 'code'], name='uniq_asset_company_code')]
+
+    def __str__(self):
+        return f"[{self.code}] {self.name}"
+
+    @classmethod
+    def next_code(cls):
+        import re
+        mx = 0
+        for c in cls.all_objects.filter(code__startswith='TS').values_list('code', flat=True):
+            m = re.match(r'^TS(\d+)$', c or '')
+            if m:
+                mx = max(mx, int(m.group(1)))
+        return f"TS{mx + 1:04d}"
+
+    def save(self, *args, **kwargs):
+        if not self.code or not str(self.code).strip():
+            self.code = self.next_code()
+        else:
+            self.code = str(self.code).strip().upper()
+        super().save(*args, **kwargs)
+
+
+class AssetAssignment(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Lịch sử cấp phát / thu hồi. `returned_date` trống = đang giữ."""
+    asset = models.ForeignKey(CompanyAsset, on_delete=models.PROTECT, related_name='assignments')
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='asset_assignments')
+    assigned_date = models.DateField(default=timezone.localdate)
+    returned_date = models.DateField(null=True, blank=True)
+    condition_out = models.CharField(max_length=255, blank=True)
+    condition_in = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-assigned_date', '-created_at']
+
+
+# ==============================================================================
+# H2–H4 – HỢP ĐỒNG LAO ĐỘNG, CHẤM CÔNG, CHÍNH SÁCH & BẢNG LƯƠNG
+# ==============================================================================
+
+class HRSettings(CompanyOwnedModel, TimeStampedModel):
+    """Cài đặt nhân sự theo công ty (mỗi công ty một dòng)."""
+    annual_leave_days = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('12.0'),
+                                            help_text="Số ngày phép năm mặc định mỗi nhân viên (cài đặt chủ động)")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['company'], name='uniq_hr_settings_company')]
+
+
+class ContractType(models.TextChoices):
+    PROBATION = 'PROBATION', 'Thử việc'
+    DEFINITE_TERM = 'DEFINITE_TERM', 'Xác định thời hạn'
+    INDEFINITE_TERM = 'INDEFINITE_TERM', 'Không xác định thời hạn'
+    SEASONAL = 'SEASONAL', 'Thời vụ / Khoán việc'
+
+
+class ContractStatus(models.TextChoices):
+    DRAFT = 'DRAFT', 'Dự thảo'
+    ACTIVE = 'ACTIVE', 'Đang hiệu lực'
+    TERMINATED = 'TERMINATED', 'Đã chấm dứt'
+
+
+class TaxResidentType(models.TextChoices):
+    RESIDENT = 'RESIDENT', 'Cư trú (biểu lũy tiến)'
+    CASUAL_10 = 'CASUAL_10', 'Vãng lai / thời vụ (khấu trừ 10%)'
+    NON_RESIDENT = 'NON_RESIDENT', 'Không cư trú (khấu trừ 20%)'
+
+
+class LaborContract(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Hợp đồng lao động. Hợp đồng đang hiệu lực KHÔNG sửa điều khoản kinh tế: dùng phụ lục (xem contracts.py)."""
+    contract_number = models.CharField(max_length=40, db_index=True)
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='contracts')
+    contract_type = models.CharField(max_length=20, choices=ContractType.choices, default=ContractType.DEFINITE_TERM)
+    status = models.CharField(max_length=12, choices=ContractStatus.choices, default=ContractStatus.DRAFT, db_index=True)
+    job_title = models.CharField(max_length=100, blank=True)
+    working_address = models.CharField(max_length=255, blank=True)
+    sign_date = models.DateField(default=timezone.localdate)
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True, help_text="Trống nếu không xác định thời hạn")
+    base_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Lương chính theo hợp đồng")
+    insurance_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Lương đóng BHXH (0 = lấy lương chính)")
+    allowance_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Phụ cấp cố định, chịu thuế")
+    subsidy_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Trợ cấp / hỗ trợ KHÔNG chịu thuế TNCN")
+    probation_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('100.00'), help_text="% lương được hưởng (thử việc: thường 85)")
+    is_social_insurance = models.BooleanField(default=True)
+    is_taxable = models.BooleanField(default=True)
+    is_union_member = models.BooleanField(default=False)
+    tax_resident_type = models.CharField(max_length=14, choices=TaxResidentType.choices, default=TaxResidentType.RESIDENT)
+    terminated_date = models.DateField(null=True, blank=True)
+    termination_reason = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-start_date', '-created_at']
+        constraints = [models.UniqueConstraint(fields=['company', 'contract_number'], name='uniq_contract_company_number')]
+
+    def __str__(self):
+        return f"{self.contract_number} – {self.employee.code}"
+
+
+class ContractAppendix(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Phụ lục điều chỉnh điều khoản của hợp đồng từ `effective_date`. Trường để trống = giữ nguyên."""
+    contract = models.ForeignKey(LaborContract, on_delete=models.PROTECT, related_name='appendices')
+    appendix_number = models.CharField(max_length=60, db_index=True)
+    effective_date = models.DateField()
+    new_end_date = models.DateField(null=True, blank=True, help_text="Gia hạn / đổi ngày hết hạn")
+    new_job_title = models.CharField(max_length=100, blank=True)
+    new_base_salary = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True)
+    new_insurance_salary = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True)
+    new_allowance_amount = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True)
+    new_subsidy_amount = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True)
+    new_probation_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    change_summary = models.TextField()
+
+    class Meta:
+        ordering = ['effective_date', 'created_at']
+        constraints = [models.UniqueConstraint(fields=['company', 'appendix_number'], name='uniq_appendix_company_number')]
+
+    def __str__(self):
+        return self.appendix_number
+
+
+class DailyAttendance(CompanyOwnedModel, TimeStampedModel):
+    """Chấm công theo ngày (ký hiệu X, X/2, CT, P, L, Ro, Om – xem attendance.py). Mỗi người một dòng mỗi ngày."""
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='daily_attendances')
+    work_date = models.DateField(db_index=True)
+    code = models.CharField(max_length=6)
+    overtime_hours = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('0.0'))
+    notes = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['work_date', 'employee__code']
+        constraints = [models.UniqueConstraint(fields=['employee', 'work_date'], name='uniq_attendance_employee_day')]
+
+
+class PayrollPolicy(CompanyOwnedModel, PublicIdModel, TimeStampedModel):
+    """Chính sách lương có hiệu lực từ `effective_date` (giảm trừ gia cảnh, tỷ lệ bảo hiểm, ngày công chuẩn...).
+    Chính sách mặc định tạo sẵn ở trạng thái CHƯA XÁC NHẬN: kế toán phải đối chiếu quy định hiện hành rồi xác nhận
+    trước khi chốt sổ bảng lương."""
+    name = models.CharField(max_length=120)
+    effective_date = models.DateField()
+    standard_days = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('26.0'))
+    personal_relief = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    dependent_relief = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    max_insurance_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Trần lương đóng BHXH")
+    bhxh_employee = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0800'))
+    bhyt_employee = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0150'))
+    bhtn_employee = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0100'))
+    union_employee = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0100'))
+    bhxh_employer = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.1750'))
+    bhyt_employer = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0300'))
+    bhtn_employer = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0100'))
+    union_employer = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('0.0200'))
+    overtime_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default=Decimal('1.50'))
+    casual_rate = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal('0.1000'))
+    casual_threshold = models.DecimalField(max_digits=12, decimal_places=0, default=2000000)
+    non_resident_rate = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal('0.2000'))
+    legal_basis = models.TextField(blank=True)
+    is_confirmed = models.BooleanField(default=False)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-effective_date']
+        constraints = [models.UniqueConstraint(fields=['company', 'effective_date'], name='uniq_payroll_policy_company_date')]
+
+    def __str__(self):
+        return f"{self.name} (từ {self.effective_date})"
+
+
+class TaxBracket(CompanyOwnedModel, TimeStampedModel):
+    """Bậc thuế TNCN lũy tiến từng phần của một chính sách. `upper_bound` trống = bậc cuối (không giới hạn)."""
+    policy = models.ForeignKey(PayrollPolicy, on_delete=models.CASCADE, related_name='brackets')
+    level = models.PositiveSmallIntegerField()
+    upper_bound = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
+    rate = models.DecimalField(max_digits=5, decimal_places=4)
+
+    class Meta:
+        ordering = ['policy_id', 'level']
+        constraints = [models.UniqueConstraint(fields=['policy', 'level'], name='uniq_bracket_policy_level')]
+
+
+class PayrollStatus(models.TextChoices):
+    DRAFT = 'DRAFT', 'Dự thảo'
+    REVIEWED = 'REVIEWED', 'Đã kiểm tra'
+    LOCKED = 'LOCKED', 'Đã chốt sổ'
+    PAID = 'PAID', 'Đã chi trả'
+
+
+class PayrollPeriod(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Kỳ lương theo tháng. Trạng thái chỉ đổi qua `payroll.py`; tổng kỳ = tổng các phiếu lương (không nhập tay)."""
+    period_code = models.CharField(max_length=7, help_text="YYYY-MM")
+    name = models.CharField(max_length=100)
+    from_date = models.DateField()
+    to_date = models.DateField()
+    status = models.CharField(max_length=10, choices=PayrollStatus.choices, default=PayrollStatus.DRAFT, db_index=True)
+    policy = models.ForeignKey(PayrollPolicy, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    total_employees = models.PositiveIntegerField(default=0)
+    total_gross = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_insurance_employee = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_union_employee = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_insurance_employer = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_union_employer = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_pit = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_deductions = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    total_net = models.DecimalField(max_digits=15, decimal_places=0, default=0)
+    locked_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateField(null=True, blank=True)
+    payment_method = models.CharField(max_length=14, blank=True, help_text="BANK_TRANSFER hoặc CASH")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-from_date']
+        constraints = [models.UniqueConstraint(fields=['company', 'period_code'], name='uniq_payroll_period_company_code')]
+
+    def __str__(self):
+        return f"{self.period_code} ({self.get_status_display()})"
+
+
+class PayrollSlip(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Phiếu lương một người trong một kỳ. Mọi số do `payroll.compute_slip` tính; không sửa tay."""
+    period = models.ForeignKey(PayrollPeriod, on_delete=models.PROTECT, related_name='slips')
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='payroll_slips')
+    contract = models.ForeignKey(LaborContract, on_delete=models.PROTECT, null=True, blank=True, related_name='payroll_slips')
+    # ảnh chụp tại thời điểm tính
+    employee_code = models.CharField(max_length=20)
+    employee_name = models.CharField(max_length=100)
+    department = models.CharField(max_length=20, blank=True)
+    role = models.CharField(max_length=20, blank=True)
+    bank_account = models.CharField(max_length=50, blank=True)
+    bank_name = models.CharField(max_length=100, blank=True)
+    bank_beneficiary = models.CharField(max_length=100, blank=True)
+    # điều khoản áp dụng
+    base_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    insurance_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    allowance_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    subsidy_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    probation_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('100.00'))
+    is_social_insurance = models.BooleanField(default=True)
+    is_taxable = models.BooleanField(default=True)
+    is_union_member = models.BooleanField(default=False)
+    tax_resident_type = models.CharField(max_length=14, default='RESIDENT')
+    # công
+    standard_days = models.DecimalField(max_digits=4, decimal_places=1, default=Decimal('26.0'))
+    paid_days = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal('0.0'))
+    overtime_hours = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal('0.0'))
+    # thu nhập
+    time_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    overtime_pay = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    extra_earnings = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    gross_income = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    # bảo hiểm, công đoàn
+    insurance_base = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhxh_employee = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhyt_employee = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhtn_employee = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    union_employee = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhxh_employer = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhyt_employer = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    bhtn_employer = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    union_employer = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    # thuế TNCN
+    dependents_count = models.PositiveSmallIntegerField(default=0)
+    personal_relief_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    dependent_relief_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    exempt_income = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    taxable_income = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    pit_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    # khấu trừ và thực lĩnh
+    advance_deductions = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    other_deductions = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    net_salary = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    warnings = models.JSONField(default=list, blank=True)
+    # chi trả
+    is_paid = models.BooleanField(default=False)
+    payment_date = models.DateField(null=True, blank=True)
+    payment_method = models.CharField(max_length=14, blank=True)
+
+    class Meta:
+        ordering = ['employee_code']
+        constraints = [models.UniqueConstraint(fields=['period', 'employee'], name='uniq_slip_period_employee')]
+
+    def __str__(self):
+        return f"{self.period.period_code} {self.employee_code}"
+
+
+class SlipLineKind(models.TextChoices):
+    EARNING = 'EARNING', 'Khoản cộng'
+    ADVANCE = 'ADVANCE', 'Hoàn tạm ứng'
+    DEDUCTION = 'DEDUCTION', 'Khoản trừ khác'
+
+
+class PayrollSlipLine(CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel):
+    """Khoản điều chỉnh thủ công trên phiếu lương (thưởng, phụ cấp tháng, hoàn tạm ứng, phạt...). Chỉ sửa khi kỳ còn DỰ THẢO."""
+    slip = models.ForeignKey(PayrollSlip, on_delete=models.PROTECT, related_name='lines')
+    kind = models.CharField(max_length=10, choices=SlipLineKind.choices)
+    name = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=0)
+    non_taxable_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0, help_text="Phần không chịu thuế (chỉ khoản cộng)")
+
+    class Meta:
+        ordering = ['created_at']

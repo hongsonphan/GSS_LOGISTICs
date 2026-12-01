@@ -10,9 +10,8 @@ from rest_framework.views import APIView
 
 from core import access
 
-from apps.personnel.models import Employee, Department, EmployeeRole, EmployeeGender
-from apps.personnel.serializers import EmployeeSerializer
-from apps.dispatch.models import DispatchTrip, TripStatus
+from apps.personnel.models import Employee, EmployeeDependent, Department, EmployeeRole, EmployeeGender
+from apps.personnel.serializers import EmployeeSerializer, EmployeeDependentSerializer
 from apps.master_data.models import CompanyProfile
 
 
@@ -185,6 +184,10 @@ class EmployeeDetailAPIView(APIView):
         if e_count > 0:
             reasons.append(f"{e_count} chứng từ chi phí")
 
+        from apps.personnel.hr_service import employee_holds_assets
+        if employee_holds_assets(employee):
+            reasons.append("tài sản công ty đang giữ (cần thu hồi trước)")
+
         if reasons:
             return Response({
                 'error': f"Không thể xóa nhân sự '{employee.full_name}' ({employee.code}) vì đã phát sinh dữ liệu liên quan ({', '.join(reasons)}). Vui lòng xử lý các phát sinh trước khi xóa nhân sự này!"
@@ -215,90 +218,86 @@ class EmployeeDetailAPIView(APIView):
 
 
 class EmployeeStatsAPIView(APIView):
+    """Thẻ KPI Hồ sơ nhân sự. Tài xế của GSS thuộc nhà xe nên không đếm "đội tài xế" ở đây."""
     permission_classes = [EmployeePermission]
 
     def get(self, request):
-        today = timezone.now().date()
+        today = timezone.localdate()
         warning_date = today + datetime.timedelta(days=30)
+        active = Employee.objects.filter(is_active=True)
 
         total_employees = Employee.objects.count()
-        active_employees = Employee.objects.filter(is_active=True).count()
-        inactive_count = Employee.objects.filter(is_active=False).count()
+        active_count = active.count()
+        inactive_count = total_employees - active_count
 
-        drivers_count = Employee.objects.filter(role=EmployeeRole.DRIVER, is_active=True).count()
-        dispatchers_count = Employee.objects.filter(role=EmployeeRole.DISPATCHER, is_active=True).count()
-        accountants_count = Employee.objects.filter(role=EmployeeRole.ACCOUNTANT, is_active=True).count()
-        sales_count = Employee.objects.filter(role=EmployeeRole.SALESMAN, is_active=True).count()
-        mechanics_count = Employee.objects.filter(role=EmployeeRole.MECHANIC, is_active=True).count()
-        directors_count = Employee.objects.filter(role=EmployeeRole.DIRECTOR, is_active=True).count()
+        by_dept = {row['department']: row['n'] for row in active.values('department').annotate(n=Count('id'))}
+        dept_labels = dict(Department.choices)
+        departments_breakdown = [
+            {'value': k, 'label': dept_labels.get(k, k), 'count': v}
+            for k, v in sorted(by_dept.items(), key=lambda kv: -kv[1])
+        ]
 
-        # Cảnh báo hạn GPLX tài xế (trong vòng 30 ngày)
-        expiring_licenses = Employee.objects.filter(
-            role=EmployeeRole.DRIVER,
-            is_active=True,
-            license_expiry__isnull=False,
-            license_expiry__lte=warning_date
-        ).values('id', 'code', 'full_name', 'license_number', 'license_expiry')
+        # Hồ sơ cần bổ sung: thiếu CCCD, tài khoản ngân hàng hoặc ngày sinh
+        incomplete_qs = active.filter(Q(national_id='') | Q(bank_account='') | Q(date_of_birth__isnull=True))
+        incomplete_count = incomplete_qs.count()
+        missing_national_id = active.filter(national_id='').count()
+        missing_bank = active.filter(bank_account='').count()
 
-
-        departments = [{'value': c[0], 'label': c[1]} for c in Department.choices]
-        roles = [{'value': r[0], 'label': r[1]} for r in EmployeeRole.choices]
-
-        # Tính toán chi tiết 5 Thẻ Vận Hành Nhân Sự & Tiền Lương Thực Tế
-        drivers_on_trip = DispatchTrip.objects.filter(
-            status__in=[TripStatus.ACCEPTED, TripStatus.CONTAINER_PICKED, TripStatus.IN_TRANSIT, TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.RETURNING_EMPTY],
-            is_deleted=False
-        ).values('driver').distinct().count()
-        drivers_standby = max(0, drivers_count - drivers_on_trip)
-        office_total = dispatchers_count + accountants_count + sales_count + mechanics_count + directors_count
-
+        drivers = active.filter(role=EmployeeRole.DRIVER, license_expiry__isnull=False)
+        expired_licenses = drivers.filter(license_expiry__lt=today).count()
+        expiring_licenses = drivers.filter(license_expiry__gte=today, license_expiry__lte=warning_date)
         exp_lic_count = expiring_licenses.count()
-        total_compliance_warning = exp_lic_count
 
+        drivers_count = active.filter(role=EmployeeRole.DRIVER).count()
+        office_total = active_count - drivers_count
+        directors_count = active.filter(role=EmployeeRole.DIRECTOR).count()
+
+        top = departments_breakdown[:2]
         card_total = {
             'total': total_employees,
-            'line_1': f"{active_employees} Đang làm việc",
-            'line_2': f"{active_employees} Đang làm việc · {inactive_count} Nghỉ"
-        }
-        card_drivers = {
-            'total': drivers_count,
-            'line_1': f"{drivers_on_trip} Trên tuyến",
-            'line_2': f"{drivers_standby} Sẵn sàng"
+            'line_1': f"{active_count} Đang làm việc",
+            'line_2': f"{active_count} Đang làm việc · {inactive_count} Nghỉ",
         }
         card_office = {
             'total': office_total,
-            'line_1': f"{dispatchers_count} Điều vận · {sales_count} Sales",
-            'line_2': f"{accountants_count} Kế toán · {mechanics_count + directors_count} QL"
+            'line_1': ' · '.join(f"{d['count']} {d['label']}" for d in top) if top else 'Chưa có dữ liệu',
+            'line_2': f"{drivers_count} tài xế / giao nhận" if drivers_count else '',
+        }
+        card_incomplete = {
+            'total': incomplete_count,
+            'line_1': f"{missing_national_id} thiếu CCCD · {missing_bank} thiếu ngân hàng",
+            'line_2': '',
         }
         card_compliance = {
-            'total': total_compliance_warning,
+            'total': exp_lic_count + expired_licenses,
             'line_1': f"{exp_lic_count} GPLX sắp hạn",
-            'line_2': ''
+            'line_2': f"{expired_licenses} GPLX quá hạn",
         }
 
+        # Danh sách cụ thể (tên, số bằng) chỉ trả cho người có quyền Xem Nhân sự
+        can_view_hr = request.user.is_superuser or access.can(request.user, 'hr', 'view')
         return Response({
             'stats': {
                 'total': total_employees,
-                'active': active_employees,
+                'active': active_count,
                 'inactive': inactive_count,
                 'drivers': drivers_count,
-                'dispatchers': dispatchers_count,
-                'accountants': accountants_count,
-                'sales': sales_count,
-                'mechanics': mechanics_count,
                 'directors': directors_count,
                 'expiring_licenses_count': exp_lic_count,
-                # Cấu trúc 5 Thẻ Nhân Sự Chuẩn
+                'expired_licenses_count': expired_licenses,
+                'incomplete_count': incomplete_count,
+                'departments': departments_breakdown,
                 'card_total': card_total,
-                'card_drivers': card_drivers,
                 'card_office': card_office,
+                'card_incomplete': card_incomplete,
                 'card_compliance': card_compliance,
             },
-            'expiring_licenses': list(expiring_licenses),
+            'expiring_licenses': list(expiring_licenses.values('id', 'code', 'full_name', 'license_number', 'license_expiry')) if can_view_hr else [],
+            'incomplete_employees': list(incomplete_qs.values('id', 'code', 'full_name')[:200]) if can_view_hr else [],
             'options': {
-                'departments': departments,
-                'roles': roles
-            }
+                'departments': [{'value': c[0], 'label': c[1]} for c in Department.choices],
+                'roles': [{'value': r[0], 'label': r[1]} for r in EmployeeRole.choices],
+            },
         })
 
 
@@ -411,3 +410,48 @@ class EmployeeNextCodeAPIView(APIView):
     def get(self, request):
         code = Employee.generate_next_code()
         return Response({'code': code})
+
+
+# ==============================================================================
+# 2. NGƯỜI PHỤ THUỘC (giảm trừ gia cảnh) - dữ liệu nhạy cảm: cần quyền phân hệ Nhân sự cả khi xem
+# ==============================================================================
+
+class EmployeeDependentListCreateAPIView(APIView):
+    permission_classes = [HRRecordPermission]
+
+    def get(self, request, employee_pk):
+        employee = get_object_or_404(Employee, pk=employee_pk)
+        qs = EmployeeDependent.objects.filter(employee=employee)
+        return Response({'results': EmployeeDependentSerializer(qs, many=True).data, 'total': qs.count()})
+
+    def post(self, request, employee_pk):
+        employee = get_object_or_404(Employee, pk=employee_pk)
+        serializer = EmployeeDependentSerializer(data=request.data)
+        if serializer.is_valid():
+            dep = serializer.save(employee=employee)
+            return Response({'success': True, 'message': f"Đã thêm người phụ thuộc '{dep.full_name}'.",
+                             'data': EmployeeDependentSerializer(dep).data}, status=status.HTTP_201_CREATED)
+        return Response({'success': False, 'message': 'Dữ liệu người phụ thuộc không hợp lệ.',
+                         'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class EmployeeDependentDetailAPIView(APIView):
+    permission_classes = [HRRecordPermission]
+
+    def get_object(self, employee_pk, public_id):
+        return get_object_or_404(EmployeeDependent, employee_id=employee_pk, public_id=public_id)
+
+    def put(self, request, employee_pk, public_id):
+        dep = self.get_object(employee_pk, public_id)
+        serializer = EmployeeDependentSerializer(dep, data=request.data, partial=True)
+        if serializer.is_valid():
+            dep = serializer.save()
+            return Response({'success': True, 'message': f"Đã cập nhật người phụ thuộc '{dep.full_name}'.",
+                             'data': EmployeeDependentSerializer(dep).data})
+        return Response({'success': False, 'message': 'Dữ liệu người phụ thuộc không hợp lệ.',
+                         'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, employee_pk, public_id):
+        dep = self.get_object(employee_pk, public_id)
+        dep.delete()  # xoá mềm
+        return Response({'success': True, 'message': f"Đã xoá người phụ thuộc '{dep.full_name}'."})

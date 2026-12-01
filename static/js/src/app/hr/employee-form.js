@@ -124,6 +124,7 @@ function openCreateEmployeePage(updateHistory = true) {
     const form = document.getElementById('form-employee');
     if (form) form.reset();
     document.getElementById('emp-edit-id').value = '';
+    if (window.hideEmployeeDependents) hideEmployeeDependents();
 
     const el = id => document.getElementById(id);
     if (el('emp-code')) {
@@ -247,6 +248,7 @@ async function openEditEmployeePage(id, updateHistory = true) {
 
     handleEmployeeRoleChange();
     loadAvailableUsers(emp.id, emp.user);
+    if (window.loadEmployeeDependents) loadEmployeeDependents(emp.id);
 
     if (updateHistory && window.history && window.history.pushState) {
         const path = `/personnel/employees/${emp.id}`;

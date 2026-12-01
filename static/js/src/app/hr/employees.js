@@ -12,7 +12,7 @@ async function loadHRData() {
 
 function switchHRSubTab(tabKey) {
     currentHRSubTab = tabKey;
-    const tabs = ['directory'];
+    const tabs = ['directory', 'contracts', 'attendance', 'payroll', 'policy', 'leave', 'recruit', 'assets'];
     
     tabs.forEach(t => {
         const btn = document.getElementById(`hr-tab-${t}-btn`);
@@ -41,6 +41,13 @@ function switchHRSubTab(tabKey) {
     if (empExportBtn) empExportBtn.classList.toggle('hidden', tabKey !== 'directory');
 
     if (tabKey === 'directory') loadEmployeesData();
+    if (tabKey === 'contracts' && window.loadContracts) loadContracts();
+    if (tabKey === 'attendance' && window.loadAttendance) loadAttendance();
+    if (tabKey === 'payroll' && window.loadPayroll) loadPayroll();
+    if (tabKey === 'policy' && window.loadPolicies) loadPolicies();
+    if (tabKey === 'leave' && window.loadLeaveRequests) loadLeaveRequests();
+    if (tabKey === 'recruit' && window.loadRecruitment) loadRecruitment();
+    if (tabKey === 'assets' && window.loadAssets) loadAssets();
 }
 
 async function loadEmployeesData() {
@@ -60,9 +67,8 @@ async function loadEmployeesData() {
             setTxt('hr-card-total-line1', s.card_total?.line_1);
             setTxt('hr-card-total-line2', s.card_total?.line_2);
 
-            setTxt('hr-kpi-drivers', s.drivers || 0);
-            setTxt('hr-card-drivers-line1', s.card_drivers?.line_1);
-            setTxt('hr-card-drivers-line2', s.card_drivers?.line_2);
+            setTxt('hr-kpi-incomplete', s.incomplete_count || 0);
+            setTxt('hr-card-incomplete-line1', s.card_incomplete?.line_1);
 
             const officeCount = s.card_office?.total !== undefined ? s.card_office.total : ((s.dispatchers || 0) + (s.accountants || 0) + (s.sales || 0));
             setTxt('hr-kpi-office', officeCount);
@@ -90,6 +96,15 @@ function filterExpiringItems() {
     switchHRSubTab('directory');
 }
 
+// Chỉ hiện hồ sơ còn thiếu CCCD / tài khoản ngân hàng / ngày sinh (bấm lại thẻ để bỏ lọc)
+let hrIncompleteOnly = false;
+function filterIncompleteEmployees() {
+    hrIncompleteOnly = !hrIncompleteOnly;
+    switchHRSubTab('directory');
+    filterEmployeesTable();
+}
+window.filterIncompleteEmployees = filterIncompleteEmployees;
+
 function filterEmployeesTable() {
     const q = (document.getElementById('emp-search-input')?.value || '').trim().toLowerCase();
     const dept = document.getElementById('emp-filter-dept')?.value || 'ALL';
@@ -102,7 +117,8 @@ function filterEmployeesTable() {
         const matchesDept = dept === 'ALL' || item.department === dept;
         const matchesRole = role === 'ALL' || item.role === role;
         const matchesStatus = status === 'ALL' || (status === 'ACTIVE' ? item.is_active : !item.is_active);
-        return matchesQuery && matchesDept && matchesRole && matchesStatus;
+        const matchesIncomplete = !hrIncompleteOnly || (item.is_active && (!item.national_id || !item.bank_account || !item.date_of_birth));
+        return matchesQuery && matchesDept && matchesRole && matchesStatus && matchesIncomplete;
     });
 
     const countDisplay = document.getElementById('emp-count-display');

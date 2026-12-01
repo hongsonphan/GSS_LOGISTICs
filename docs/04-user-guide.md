@@ -653,6 +653,20 @@ Khi xe phải chờ tại kho hoặc cảng qua đêm: mở chuyến ➔ khối 
 | **5** | Kế toán trưởng | Kiểm tra bảng lương, điều chỉnh thưởng/phạt ➔ **`Khóa Sổ`** | Ý kiến phê duyệt của Giám đốc | Kỳ lương chuyển trạng thái *Đã chốt sổ* | Sau khi khóa sổ, không được phép chạy tính lại lương |
 | **6** | Thủ quỹ / Kế toán | Bấm **`Chi Trả Lương (Sổ Quỹ)`** ➔ Bấm **`Xuất Excel Bank`** | Số tài khoản, ngân hàng thụ hưởng | Hệ thống tự lập 01 Phiếu Chi trên Sổ Quỹ; file chuyển khoản ngân hàng | In phiếu lương cá nhân gửi cho từng người lao động |
 
+### C6.0. Hồ sơ nhân sự, người phụ thuộc, nghỉ phép, tuyển dụng, tài sản (GSS)
+
+- **Thẻ đầu trang:** *Hồ sơ cần bổ sung* đếm nhân sự đang làm việc còn thiếu CCCD, tài khoản ngân hàng hoặc ngày sinh; bấm thẻ để lọc, bấm lần nữa để bỏ lọc. *Cảnh báo hạn GPLX* gồm sắp hạn (30 ngày) và quá hạn.
+- **Người phụ thuộc:** mở hồ sơ nhân sự đã lưu, kéo xuống mục *4. Người phụ thuộc*, nhập họ tên, quan hệ, ngày bắt đầu giảm trừ rồi bấm *Thêm*. Mục này chỉ hiện với người có quyền Nhân sự.
+- **Nghỉ phép (tab 6):** tab *Nghỉ Phép*. Chọn loại nghỉ, ngày; hệ thống tự tính số ngày (tích *Nửa ngày* khi nghỉ một ngày) và không cho trùng đơn khác. Người có quyền duyệt bấm *Duyệt* hoặc *Từ chối* (phải ghi lý do); không tự duyệt đơn của chính mình. Đơn đã duyệt nhưng chưa bắt đầu chỉ nhân sự mới huỷ được.
+- **Tuyển dụng (tab 7):** tab *Tuyển Dụng*: thêm vị trí, thêm ứng viên, bấm nút giai đoạn kế tiếp để đẩy ứng viên đi tiếp (không lùi); *Loại* để từ chối. Vị trí đã có ứng viên không xoá được, chỉ *Đóng*.
+- **Tài sản (tab 8):** tab *Tài Sản*: thêm tài sản (mã TS tự sinh), *Cấp phát* cho nhân sự theo mã, *Thu hồi* hoặc *Mất / hỏng*. Nhân sự đang giữ tài sản chưa thu hồi thì chưa xoá được.
+- **Hợp đồng (tab 2):** nhập hợp đồng ở dạng *Dự thảo* rồi bấm *Kích hoạt*. Hợp đồng đã hiệu lực không sửa lương: bấm *Phụ lục* để điều chỉnh từ một ngày hiệu lực. *Chấm dứt* cần ngày và lý do. Thanh vàng trên đầu liệt kê hợp đồng sắp hết hạn.
+- **Chấm công (tab 3):** chọn tháng; gõ ký hiệu vào ô (`X`, `X/2`, `CT`, `P`, `L`, `Ro`, `Om`; `X+2` = đi làm và 2 giờ tăng ca); *Điền công tự động* điền Thứ Hai–Thứ Bảy, ngày lễ và ngày nghỉ phép đã duyệt. Tháng đã chốt lương chỉ xem.
+- **Bảng lương (tab 4):** tạo kỳ → *Tính lương* → xem phiếu, thêm khoản điều chỉnh (thưởng, hoàn tạm ứng, phạt) → *Đánh dấu Đã kiểm tra* → *Chốt sổ* (cần chính sách đã xác nhận; ghi sổ cái) → *Xuất file chuyển khoản* → *Ghi nhận Đã chi trả*. Chưa chấm công thì hệ thống từ chối tính. Thực lĩnh âm phải xử lý trước khi kiểm tra. Mở lại kỳ đã chốt (chưa chi) sẽ xoá bút toán chi phí lương.
+- **Chính sách (tab 5):** xem / sửa giảm trừ gia cảnh, tỷ lệ bảo hiểm, biểu thuế; **kế toán phải bấm Xác nhận** sau khi đối chiếu quy định hiện hành. Chính sách mặc định chỉ là điểm xuất phát, chưa được xác nhận. Ở đây cũng đặt *số ngày phép năm mặc định*.
+- **Đơn nghỉ của tôi:** bấm avatar góc phải ➔ *Đơn nghỉ của tôi* (không cần quyền Nhân sự): xem số dư phép, gửi và huỷ đơn.
+- Để một người duyệt nghỉ / quản lý tuyển dụng / tài sản / hợp đồng / lương: cấp nhóm *Nhân sự* hoặc các dòng *Nghỉ phép*, *Tuyển dụng*, *Tài sản cấp phát* tại Cài đặt ➔ Vai trò & Phân quyền (dòng *Hợp đồng lao động*, *Chấm công*, *Bảng lương*, *Chính sách lương & nhân sự*, *Nghỉ phép*, *Tuyển dụng*, *Tài sản cấp phát*). Người duyệt theo quy trình riêng sẽ làm ở phân hệ workflow sau.
+
 ### C6.1. Quản lý hồ sơ nhân sự & Cảnh báo hạn GPLX
 
 - Hồ sơ nhân sự lưu trữ toàn diện: sơ yếu lý lịch, CCCD, mã số thuế cá nhân, số tài khoản ngân hàng, quá trình công tác.

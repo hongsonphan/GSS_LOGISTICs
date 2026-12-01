@@ -1,0 +1,155 @@
+<!-- H5: NGHỈ PHÉP · TUYỂN DỤNG · TÀI SẢN CẤP PHÁT (3 panel con của view-nhan-su) -->
+
+<!-- ===== NGHỈ PHÉP ===== -->
+<div id="hr-panel-leave" class="hidden flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <div class="p-3 px-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div class="flex items-center gap-2">
+            <select id="leave-filter-status" onchange="loadLeaveRequests()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-700">
+                <option value="">Tất cả trạng thái</option>
+                <option value="PENDING" selected>Chờ duyệt</option>
+                <option value="APPROVED">Đã duyệt</option>
+                <option value="REJECTED">Từ chối</option>
+                <option value="CANCELLED">Đã huỷ</option>
+            </select>
+            <select id="leave-filter-year" onchange="loadLeaveRequests()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-700"></select>
+        </div>
+        <span class="text-xs text-slate-500 font-medium">Số ngày nghỉ do hệ thống tính; không tự duyệt đơn của chính mình.</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse erp-table whitespace-nowrap text-xs">
+            <thead class="sticky top-0 bg-slate-100 border-b border-slate-200">
+                <tr>
+                    <th class="py-2.5 px-3.5 font-bold text-slate-700">Nhân sự</th>
+                    <th class="py-2.5 px-3.5 font-bold text-slate-700">Loại nghỉ</th>
+                    <th class="py-2.5 px-3.5 font-bold text-slate-700">Thời gian</th>
+                    <th class="py-2.5 px-3.5 text-right font-bold text-slate-700">Số ngày</th>
+                    <th class="py-2.5 px-3.5 font-bold text-slate-700">Lý do</th>
+                    <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Trạng thái</th>
+                    <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody id="leave-tbody" class="font-medium"></tbody>
+        </table>
+    </div>
+    <div class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-12 text-xs font-bold text-slate-800 uppercase tracking-wider">Tạo đơn nghỉ</div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Mã nhân sự</label>
+            <input id="leave-emp-code" placeholder="Để trống = chính tôi" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Loại nghỉ</label>
+            <select id="leave-type" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white">
+                <option value="ANNUAL">Phép năm</option><option value="SICK">Nghỉ ốm</option><option value="UNPAID">Nghỉ không lương</option>
+                <option value="MATERNITY">Thai sản</option><option value="PERSONAL">Việc riêng có lương</option><option value="OTHER">Khác</option>
+            </select></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Từ ngày</label>
+            <input type="date" id="leave-start" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Đến ngày</label>
+            <input type="date" id="leave-end" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2 flex items-end"><label class="flex items-center gap-2 text-xs font-bold text-slate-700 h-10"><input type="checkbox" id="leave-half"> Nửa ngày</label></div>
+        <div class="md:col-span-8"><label class="block font-bold text-slate-700 text-xs mb-1">Lý do</label>
+            <input id="leave-reason" class="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-4 flex items-end">
+            <button type="button" onclick="submitLeaveRequest()" class="w-full h-10 px-4 bg-transparent border border-teal-600 text-teal-700 hover:bg-teal-600 hover:text-white rounded-xl text-xs font-bold font-heading transition-all cursor-pointer">Gửi đơn nghỉ</button></div>
+    </div>
+</div>
+
+<!-- ===== TUYỂN DỤNG ===== -->
+<div id="hr-panel-recruit" class="hidden flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <div class="p-4 border-b border-slate-200 text-xs font-bold text-slate-800 uppercase tracking-wider">Vị trí tuyển dụng</div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse erp-table whitespace-nowrap text-xs">
+            <thead class="bg-slate-100 border-b border-slate-200"><tr>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Vị trí</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Phòng ban</th>
+                <th class="py-2.5 px-3.5 text-right font-bold text-slate-700">Cần tuyển</th>
+                <th class="py-2.5 px-3.5 text-right font-bold text-slate-700">Ứng viên / Đã nhận</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Trạng thái</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Thao tác</th>
+            </tr></thead>
+            <tbody id="opening-tbody" class="font-medium"></tbody>
+        </table>
+    </div>
+    <div class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-4"><label class="block font-bold text-slate-700 text-xs mb-1">Tên vị trí</label>
+            <input id="opening-title" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-3"><label class="block font-bold text-slate-700 text-xs mb-1">Phòng ban</label>
+            <select id="opening-dept" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white">
+                <option value="DISPATCH">Phòng Điều Vận</option><option value="SALES">Phòng Kinh Doanh</option>
+                <option value="ADMIN_ACC">Phòng Hành Chính & Kế Toán</option><option value="CUSTOMS">Phòng Dịch Vụ Hải Quan</option>
+                <option value="MAINTENANCE">Phòng Bảo Trì Vận Hành</option><option value="MANAGEMENT">Ban Giám Đốc</option>
+            </select></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Số lượng</label>
+            <input type="number" min="1" value="1" id="opening-headcount" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-3 flex items-end">
+            <button type="button" onclick="submitOpening()" class="w-full h-10 px-4 bg-transparent border border-teal-600 text-teal-700 hover:bg-teal-600 hover:text-white rounded-xl text-xs font-bold font-heading transition-all cursor-pointer">Thêm vị trí</button></div>
+    </div>
+
+    <div class="p-4 border-y border-slate-200 text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
+        <span>Ứng viên <span id="candidate-opening-label" class="text-slate-500 normal-case"></span></span>
+        <button type="button" onclick="selectOpening('')" class="text-xs font-bold text-teal-700 cursor-pointer">Xem tất cả</button>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse erp-table whitespace-nowrap text-xs">
+            <thead class="bg-slate-100 border-b border-slate-200"><tr>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Họ tên</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Vị trí</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Liên hệ</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Nguồn</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Giai đoạn</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Thao tác</th>
+            </tr></thead>
+            <tbody id="candidate-tbody" class="font-medium"></tbody>
+        </table>
+    </div>
+    <div class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-3"><label class="block font-bold text-slate-700 text-xs mb-1">Họ tên ứng viên</label>
+            <input id="cand-name" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-3"><label class="block font-bold text-slate-700 text-xs mb-1">Vị trí</label>
+            <select id="cand-opening" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white"></select></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Điện thoại</label>
+            <input id="cand-phone" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Nguồn</label>
+            <input id="cand-source" placeholder="Zalo, giới thiệu..." class="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2 flex items-end">
+            <button type="button" onclick="submitCandidate()" class="w-full h-10 px-4 bg-transparent border border-teal-600 text-teal-700 hover:bg-teal-600 hover:text-white rounded-xl text-xs font-bold font-heading transition-all cursor-pointer">Thêm ứng viên</button></div>
+    </div>
+</div>
+
+<!-- ===== TÀI SẢN CẤP PHÁT ===== -->
+<div id="hr-panel-assets" class="hidden flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <div class="p-3 px-4 border-b border-slate-200/80 flex flex-wrap items-center gap-2.5 shrink-0">
+        <input id="asset-search" onkeyup="loadAssets()" placeholder="Tìm mã, tên, số serial..." class="w-full md:w-72 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+        <select id="asset-filter-status" onchange="loadAssets()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-700">
+            <option value="">Tất cả trạng thái</option><option value="IN_STOCK">Trong kho</option><option value="ASSIGNED">Đang cấp phát</option>
+            <option value="LOST">Mất / hỏng</option><option value="RETIRED">Thanh lý</option>
+        </select>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse erp-table whitespace-nowrap text-xs">
+            <thead class="bg-slate-100 border-b border-slate-200"><tr>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Mã</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Tên tài sản</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Nhóm</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Serial</th>
+                <th class="py-2.5 px-3.5 text-right font-bold text-slate-700">Giá trị (đ)</th>
+                <th class="py-2.5 px-3.5 font-bold text-slate-700">Người giữ</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Trạng thái</th>
+                <th class="py-2.5 px-3.5 text-center font-bold text-slate-700">Thao tác</th>
+            </tr></thead>
+            <tbody id="asset-tbody" class="font-medium"></tbody>
+        </table>
+    </div>
+    <div class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-4"><label class="block font-bold text-slate-700 text-xs mb-1">Tên tài sản</label>
+            <input id="asset-name" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Nhóm</label>
+            <select id="asset-category" class="w-full h-10 px-3 text-xs font-bold border border-slate-200 rounded-xl bg-white">
+                <option value="LAPTOP">Máy tính</option><option value="PHONE">Điện thoại / SIM</option><option value="UNIFORM">Đồng phục / BHLĐ</option>
+                <option value="KEY">Chìa khoá / thẻ</option><option value="OTHER">Khác</option></select></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Serial</label>
+            <input id="asset-serial" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2"><label class="block font-bold text-slate-700 text-xs mb-1">Giá trị (đ)</label>
+            <input type="number" min="0" value="0" id="asset-value" class="w-full h-10 px-3 text-xs font-mono border border-slate-200 rounded-xl bg-white"></div>
+        <div class="md:col-span-2 flex items-end">
+            <button type="button" onclick="submitAsset()" class="w-full h-10 px-4 bg-transparent border border-teal-600 text-teal-700 hover:bg-teal-600 hover:text-white rounded-xl text-xs font-bold font-heading transition-all cursor-pointer">Thêm tài sản</button></div>
+    </div>
+</div>

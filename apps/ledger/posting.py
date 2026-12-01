@@ -240,6 +240,55 @@ def build_settlement(v):
     return when, f'Phát sinh đối soát {v.code}'[:500], f'{v.code}/PS', lines
 
 
+def build_payroll_accrual(period):
+    """Bảng lương đã chốt sổ: Nợ chi phí lương (thu nhập + BH/KPCĐ phía doanh nghiệp) / Có phải trả người lao động,
+    phải nộp BHXH-BHYT-BHTN, công đoàn, thuế TNCN, hoàn tạm ứng, khoản trừ khác. Tổng Nợ = tổng Có vì
+    thực lĩnh = thu nhập - BH người lao động - đoàn phí - thuế - khoản trừ (xem personnel/payroll.py)."""
+    from apps.personnel.models import PayrollSlip
+
+    if period.is_deleted or period.status not in ('LOCKED', 'PAID'):
+        return None
+    slips = list(PayrollSlip.objects.filter(period=period).select_related('employee'))
+    if not slips:
+        return None
+    memo = f'Lương {period.period_code}'
+    total = lambda f: sum((_d(getattr(s, f)) for s in slips), ZERO)
+    expense = total('gross_income') + total('bhxh_employer') + total('bhyt_employer') + total('bhtn_employer') + total('union_employer')
+    lines = [dict(key='admin_salary', debit=expense, memo=memo)]
+    for s in slips:
+        if _d(s.net_salary) > 0:
+            lines.append(dict(key='salary', credit=_d(s.net_salary), employee=s.employee, memo=f'{memo} {s.employee_code}'))
+        if _d(s.advance_deductions) > 0:
+            lines.append(dict(key='advance', credit=_d(s.advance_deductions), employee=s.employee, memo=f'Hoàn tạm ứng {memo} {s.employee_code}'))
+    for key, value in (('social_ins', total('bhxh_employee') + total('bhxh_employer')),
+                       ('health_ins', total('bhyt_employee') + total('bhyt_employer')),
+                       ('unemployment_ins', total('bhtn_employee') + total('bhtn_employer')),
+                       ('union', total('union_employee') + total('union_employer')),
+                       ('pit', total('pit_amount')), ('other_income', total('other_deductions'))):
+        if value > 0:
+            lines.append(dict(key=key, credit=value, memo=memo))
+    return period.to_date, f'Chi phí lương {period.period_code}'[:500], f'PR-{period.period_code}', lines
+
+
+def build_payroll_payment(period):
+    """Chi trả lương: Nợ phải trả người lao động (từng người) / Có tiền mặt hoặc tiền gửi."""
+    from apps.personnel.models import PayrollSlip
+
+    if period.is_deleted or period.status != 'PAID' or not period.paid_at:
+        return None
+    money = 'cash' if period.payment_method == 'CASH' else 'bank'
+    memo = f'Chi lương {period.period_code}'
+    lines, total = [], ZERO
+    for s in PayrollSlip.objects.filter(period=period).select_related('employee'):
+        if _d(s.net_salary) > 0:
+            lines.append(dict(key='salary', debit=_d(s.net_salary), employee=s.employee, memo=f'{memo} {s.employee_code}'))
+            total += _d(s.net_salary)
+    if not lines:
+        return None
+    lines.append(dict(key=money, credit=total, memo=memo))
+    return period.paid_at, memo[:500], f'PRP-{period.period_code}', lines
+
+
 # ---------------------------------------------------------------- nguồn chứng từ
 
 def _sources():
@@ -247,6 +296,7 @@ def _sources():
     from apps.dispatch.models import DispatchTrip
     from apps.gss.models import Statement
     from apps.gss.statements import build_ledger as build_gss_statement
+    from apps.personnel.models import PayrollPeriod
 
     return {
         'cash': (CashTransaction, build_cash),
@@ -255,6 +305,8 @@ def _sources():
         'invoice': (CustomerInvoice, build_invoice),
         'settlement': (SettlementVoucher, build_settlement),
         'gss_statement': (Statement, build_gss_statement),
+        'payroll_accrual': (PayrollPeriod, build_payroll_accrual),
+        'payroll_payment': (PayrollPeriod, build_payroll_payment),
     }
 
 

@@ -3,6 +3,37 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-12-01 – Hành chính & Nhân sự: hợp đồng lao động, chấm công, chính sách và bảng lương (H2–H4), ngày phép cài đặt được, «Đơn nghỉ của tôi»
+
+### Added
+- **Hợp đồng lao động + phụ lục** (`LaborContract`, `ContractAppendix`): số tự sinh `HDLD.2026.0001` / `HDTV…` / `HDKV…` (duy nhất theo công ty), phụ lục `…PL1`; Dự thảo → Đang hiệu lực → Đã chấm dứt (cần lý do). Hợp đồng đã hiệu lực **không sửa điều khoản kinh tế**, chỉ lập phụ lục; chặn hai hợp đồng hiệu lực chồng thời gian; cảnh báo hợp đồng sắp hết hạn (30 ngày). Điều khoản kỳ lương = hợp đồng + phụ lục có hiệu lực đến cuối kỳ.
+- **Chấm công** (`DailyAttendance`): ký hiệu X, X/2, CT, P, L, Ro, Om + giờ tăng ca; bảng công tháng dạng lưới; «Điền công tự động» (Thứ Hai–Thứ Bảy, ngày lễ = L, ngày có đơn nghỉ đã duyệt điền theo loại nghỉ, không ghi đè ô đã có); khoá chỉnh sửa khi tháng đã chốt lương.
+- **Chính sách lương** (`PayrollPolicy`, `TaxBracket`): giảm trừ gia cảnh, trần và tỷ lệ BHXH/BHYT/BHTN/công đoàn, hệ số tăng ca, thuế vãng lai / không cư trú, biểu thuế lũy tiến sửa được, nhiều phiên bản theo ngày hiệu lực. Hai chính sách mặc định (2026: 7 bậc; từ 01/07/2026: 5 bậc) được tạo sẵn ở trạng thái **CHƯA XÁC NHẬN**: kế toán phải đối chiếu quy định hiện hành rồi Xác nhận, nếu không không chốt sổ được. Sửa chính sách thì phải xác nhận lại; chính sách đã dùng cho kỳ đã chốt thì không sửa.
+- **Bảng lương** (`PayrollPeriod`, `PayrollSlip`, `PayrollSlipLine`): kỳ theo tháng, tính lương từ hợp đồng + công + người phụ thuộc (hàm thuần `payroll.compute_slip`, Decimal, làm tròn từng khoản đến đồng); khoản điều chỉnh thủ công (thưởng, hoàn tạm ứng, trừ khác); Dự thảo → Đã kiểm tra → Đã chốt sổ → Đã chi trả; phiếu lương in được; file CSV chuyển khoản (UTF-8 BOM). Chưa chấm công thì **không tính** (trừ khi chọn rõ «coi như đủ công»); thực lĩnh âm bị cảnh báo và chặn qua bước Đã kiểm tra (không ép về 0).
+- **Sổ cái:** chốt sổ ghi bút toán chi phí lương (Nợ chi phí lương / Có phải trả NLĐ, BHXH-BHYT-BHTN, công đoàn, thuế TNCN, hoàn tạm ứng); chi trả ghi Nợ phải trả NLĐ / Có tiền mặt hoặc tiền gửi; mở lại kỳ thì xoá bút toán chi phí (`posting.build_payroll_accrual / build_payroll_payment`).
+- **Ngày phép cài đặt chủ động:** số ngày phép năm mặc định theo công ty (`HRSettings`, tab Chính sách) và ghi đè riêng từng nhân viên (`Employee.annual_leave_days`); `GET leave-requests/balance/` trả được hưởng / đã nghỉ / chờ duyệt / còn lại.
+- **«Đơn nghỉ của tôi»** trong menu Profile (mọi nhân viên, không cần quyền Nhân sự): xem số dư phép, gửi và huỷ đơn của mình.
+- Bốn dòng quyền mới: `hr_contract`, `hr_attendance`, `payroll`, `hr_policy` (nhóm Nhân sự, Giám đốc, Admin đủ quyền; nhóm Kế toán chỉ Xem + Xuất bảng lương và bảng công).
+
+### Migration
+- `personnel/0004_hr_contracts_attendance_payroll` (+ cột `Employee.annual_leave_days`); các bảng mới đều có `company`, RLS tự bật sau `migrate`.
+
+## 2026-12-01 – Hành chính & Nhân sự: hồ sơ, người phụ thuộc, nghỉ phép, tuyển dụng, tài sản cấp phát (H1 + H5)
+
+### Added
+- **Người phụ thuộc** (`EmployeeDependent`, khoá công khai `public_id`) trong hồ sơ nhân sự: thêm / xoá mềm, hiệu lực theo ngày, ghi nhật ký kiểm toán; cần quyền Nhân sự (cả khi xem). API `employees/<id>/dependents/`.
+- **Nghỉ phép** (`LeaveRequest`): mọi nhân viên tạo và xem đơn của mình; số ngày do máy chủ tính (hỗ trợ nửa ngày, chặn trùng khoảng nghỉ, tối đa 60 ngày); duyệt / từ chối (bắt buộc ghi lý do khi từ chối, không tự duyệt đơn của mình), huỷ; tổng hợp ngày nghỉ đã duyệt theo năm. Nghiệp vụ ở `apps/personnel/hr_service.py`.
+- **Tuyển dụng** (`JobOpening`, `Candidate`): vị trí và ứng viên theo giai đoạn Mới → Sơ loại → Phỏng vấn → Đề nghị → Đã nhận việc (không lùi giai đoạn; Loại được ở mọi bước trước khi nhận việc).
+- **Tài sản cấp phát** (`CompanyAsset`, `AssetAssignment`): mã `TS0001…` tự sinh (duy nhất theo công ty), cấp phát / thu hồi / ghi mất hỏng kèm lịch sử; không cấp chồng; không xoá nhân sự đang giữ tài sản.
+- Ba dòng quyền mới trong ma trận: `hr_leave`, `hr_recruit`, `hr_assets` (nhóm Nhân sự, Giám đốc, Admin có đủ quyền).
+- Giao diện: thêm 3 tab trong Hành chính & Nhân sự (Nghỉ phép, Tuyển dụng, Tài sản) và mục «Người phụ thuộc» trong hồ sơ nhân sự.
+
+### Changed
+- Thẻ KPI Hồ sơ nhân sự: bỏ thẻ «Đội ngũ tài xế» kiểu BIM (tài xế GSS thuộc nhà xe, API không còn đọc `DispatchTrip`); thay bằng «Hồ sơ cần bổ sung» (thiếu CCCD / ngân hàng / ngày sinh, bấm để lọc) và cảnh báo GPLX sắp hạn + quá hạn. `GET /api/personnel/stats/` bỏ `card_drivers`, thêm `card_incomplete`, `incomplete_count`, `expired_licenses_count`, `departments`; danh sách tên chỉ trả cho người có quyền Xem Nhân sự.
+
+### Migration
+- `personnel/0002_employeedependent`, `personnel/0003_hr_leave_recruit_assets` (bảng mới có cột `company`, RLS tự bật sau `migrate`). Khi triển khai VPS web tự migrate.
+
 ## 2026-12-01 – Chat nội bộ: nhóm chat, nhóm theo công việc, nhắc tên (@), kiểm quyền phòng
 
 ### Added

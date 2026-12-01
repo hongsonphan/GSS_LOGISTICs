@@ -204,3 +204,21 @@ Zalo không cho đọc tự do nhóm chat cá nhân; hướng khả thi phải q
 | R5 | `SITE_URL` (biến GitHub) đã đặt sang domain có chứng chỉ hợp lệ và bỏ `curl -k` (21/11). Còn lại: cấu hình bản sao lưu ngoài máy chủ (`OFFSITE_REMOTE`/`BACKUP_AGE_RECIPIENT`) và nạp secret `VPS_HOST_KEY` | GitHub Secrets, `.env` VPS | Vừa |
 | R6 | Bản sao về máy local: tạo khoá SSH riêng + user chỉ đọc trên VPS, điền `config.json`, chạy `register_backup_task.ps1`, thử một lần kéo thật và một lần khôi phục từ bản local (`scripts/pull_backup_local.ps1`, runbook mục 7) | máy local + VPS | người dùng | Nặng |
 | R7 | Đóng RLS fail-open + `company` NOT NULL, 2FA/đổi đường `/admin/`, WAL/PITR, `pip-audit` (xem `docs/16` mục 5b, 5c) | `core/rls.py`, `config/urls.py` | backend + security | Nặng |
+
+## 11. Hành chính & Nhân sự – H1 đến H5 (01/12/2026)
+
+Xong: H1 (KPI hồ sơ, người phụ thuộc), H2 (hợp đồng + phụ lục), H3 (chấm công), H4 (chính sách + bảng lương + hạch toán sổ cái), H5 (nghỉ phép, tuyển dụng, tài sản), ngày phép cài đặt được, «Đơn nghỉ của tôi» ở menu Profile. Nghiên cứu: [`18-hr-admin-research.md`](18-hr-admin-research.md).
+
+| # | Việc còn lại | Ghi chú | Mức |
+|---|---|---|---|
+| W1 | **Phân hệ workflow duyệt riêng** (người duyệt nghỉ phép theo cấp, duyệt bảng lương nhiều bước, thông báo) | Anh quyết làm sau; hiện quyền duyệt dựa vào dòng quyền `Duyệt` của từng tab | Cao |
+| T1 | **Kế toán xác nhận chính sách lương mặc định** (giảm trừ 15,5tr / 6,2tr; trần BHXH 46,8tr = 20 × lương cơ sở 2,34tr; biểu thuế 7 bậc và 5 bậc từ 01/07/2026; tỷ lệ BH). Số do tôi nhập từ tài liệu BIM + hiểu biết chung, **chưa đối chiếu văn bản gốc**. Không xác nhận thì không chốt sổ được | Bắt buộc trước khi dùng thật | Cao |
+| T2 | Chưa xử lý: trần đóng BHTN theo lương tối thiểu vùng (20 lần), trần đoàn phí công đoàn, thôi việc giữa tháng chia theo ngày dương lịch, hai hợp đồng chồng nhau trong một tháng (hiện lấy hợp đồng bắt đầu muộn nhất), giảm trừ người phụ thuộc theo từng tháng đủ điều kiện, quyết toán thuế TNCN cuối năm, thai sản/ốm (BHXH chi trả) | Cần kế toán chốt quy tắc | Vừa |
+| T3 | Phiếu lương cho từng nhân viên tự xem (hiện chỉ người có quyền `payroll`); in phiếu mới ở dạng cửa sổ in đơn giản, chưa theo mẫu công ty | | Nhẹ |
+| T4 | Hợp đồng chưa đính kèm file scan (nên đưa vào kho chứng từ `apps/documents`, cần thiết kế quyền xem) | | Vừa |
+| T5 | Nhóm «Hành chính & Kế toán» (`LEAD_ADMIN_ACC`) chưa tự có quyền duyệt nghỉ / tuyển dụng / tài sản / hợp đồng; phải gán nhóm Nhân sự cho từng người | Chờ phần người duyệt | Nhẹ |
+| N4 | `Employee` vẫn dùng khoá số trong URL (`employees/<id>/`, `contracts?employee_code`) và chưa có `public_id` (bất biến 4); các bảng mới đã dùng `public_id` | Đổi `Employee` ảnh hưởng nhiều nơi: làm riêng, kèm migration dữ liệu | Vừa |
+| N5 | Lỗi có sẵn: `printTripSheet` được gọi trong `dispatch/transport-order.js:220` nhưng không có định nghĩa → `qa.py audit` FAIL «Handler không có định nghĩa» | Không thuộc HC-NS | Nhẹ |
+| N6 | **Chưa kiểm thủ công trên trình duyệt** (stack 8086 chưa build lại / chưa migrate vì cần anh cho phép); mới có test tự động + test render trang | Cần cho phép dựng lại stack 8086 | Vừa |
+| N7 | Ứng viên chưa có file CV; số ngày phép chưa tự cộng dồn sang năm sau | | Nhẹ |
+| N8 | Chấm công xoá ô là xoá cứng dòng `DailyAttendance` (có nhật ký kiểm toán, khoá khi đã chốt lương) | Nếu cần giữ vết tuyệt đối thì đổi sang xoá mềm | Nhẹ |
