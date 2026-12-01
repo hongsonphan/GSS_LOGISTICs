@@ -58,7 +58,7 @@ erDiagram
 | Leg, TruckRun, RouteTemplate | `gss.Leg`, `gss.TruckRun`, `gss.RouteTemplate` | |
 | VendorAllocation, AccessGrant | `dispatch.BookingVendorAllocation` | token băm, hạn, thu hồi, khoá |
 | TrackingEvent | `core.TrackingEventLog` | |
-| StoredFile / DocumentLink | `documents.TripDocument` (+ `capture_meta`) | tên chuẩn sinh khi xem (`apps/gss/docs.py`) |
+| StoredFile / DocumentLink | `documents.StoredFile` + `documents.TripDocument` (liên kết chuyến, + `capture_meta`) | đã tách bảng (GĐ1); tên chuẩn đặt khi lưu (`apps/gss/docs.py`) |
 | GateTransaction | `depot_yard.DepotContainerMovement` | mỗi cont một lượt vào bãi chưa đóng |
 | CostItem, EInvoice, JobCharge / JobCost, Statement, DeliveryNote | `gss.CostClaim`, `gss.EInvoice`, `gss.JobCharge` / proxy `gss.JobCost`, `gss.Statement`, `gss.DeliveryNote` | |
 | Ledger | `ledger.*` | nguồn bút toán: chuyến, chi phí, hoá đơn, bảng kê |
@@ -173,6 +173,13 @@ erDiagram
 
 #### G. Phân hệ Chứng từ Số & OCR (`apps/documents`)
 - `documents.TripDocument`: Lưu trữ ảnh chụp phiếu EIR lấy cont, EIR hạ cont, biên bản giao nhận hàng (POD), phiếu cân xe, hóa đơn nâng hạ, và file Booking / Lệnh cấp rỗng (`BOOKING_NOTE`) kèm kết quả nhận diện OCR AI. Tự động sinh bản ghi chứng từ khi chuyến xe có file booking đính kèm.
+
+#### H. Kho file Chứng từ (`apps/documents`, GĐ1–GĐ4)
+- `documents.StoredFile` (`PublicIdModel` + `CompanyOwnedModel`, RLS theo `company`): `rel_path` (đường dẫn dưới `MEDIA_ROOT`, duy nhất theo công ty), `original_name`, `mime`, `size_bytes`, `sha256`, `uploaded_by_label`, `storage_state` (`LIVE`/`ARCHIVED`), `archive` (FK `ArchiveBundle`), `archive_member` (tên file trong zip). Có xóa mềm.
+- `documents.TripDocument`: thêm `stored_file` (FK, tự đăng ký khi lưu) và `reject_reason`; vẫn là bản ghi liên kết chuyến - loại - chặng.
+- `documents.ArchiveBundle` (theo `company`): `bl_key`, `rel_path` (`<MÃ>_Archive/<Năm>/<Số_BL>.zip`), `size_bytes`, `sha256`, `file_count`, `verified_at`.
+- `documents.DocumentSettings` (theo `company`): `archive_enabled` (mặc định tắt), `archive_after_months` (mặc định 6, 1–120).
+- Migration: `0003_file_store` (bảng mới), `0004_backfill_stored_file` (đăng ký file cũ vào kho, không đọc đĩa; sha256/kích thước điền bằng lệnh `fill_stored_files`).
 
 #### H. Phân hệ Chi phí & Đối chiếu (`apps/billing`)
 - `billing.TripExpense`: Chi phí phát sinh hiện trường liên kết trực tiếp tới `master_data.ExpenseItem` (`expense_item`) và tương thích ngược với 8 danh mục Bảng Kê Chi Phí GSS (`category`). Hỗ trợ phân loại 3 dòng chi phí chuẩn tài xế (`expense_payer_type`: COMPANY_COST, COMPANY_OBH, SUB_OBH), cờ hoàn chi hộ cho nhà xe thầu phụ `reimburse_to_subcontractor`, cờ thu hộ/chi hộ khách hàng `is_on_behalf_of_customer`, lưu trữ đầy đủ metadata hóa đơn điện tử: đơn vị phát hành (`invoice_issuer`), số hóa đơn (`invoice_number`), mã tra cứu (`invoice_lookup_code`), link tra cứu online (`invoice_lookup_url`), tiền trước thuế, thuế suất và tiền thuế GTGT. Tự động tính tổng chi phí và cập nhật P&L chuyến xe.

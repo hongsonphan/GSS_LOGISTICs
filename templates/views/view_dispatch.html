@@ -245,6 +245,13 @@
                 <span>Quản lý Vendor</span>
             </button>
 
+            <button type="button" id="btn-dispatch-tab-documents" data-access="documents:view" onclick="switchDispatchViewTab('documents')"
+                class="flex-1 md:flex-initial h-10 px-4 rounded-xl text-xs md:text-sm font-bold font-heading flex items-center justify-center space-x-2 transition-all cursor-pointer border-2 border-transparent bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-200 box-border"
+                title="Kho ảnh và chứng từ tài xế gửi về: xem, lọc, duyệt hoặc trả lại, tải zip theo B/L">
+                <i class="ph-bold ph-folders text-base text-slate-500"></i>
+                <span>Chứng từ</span>
+            </button>
+
         </div>
         <div class="text-xs text-slate-500 font-medium self-end md:self-center flex items-center gap-3">
             <span class="hidden sm:inline">Phân hệ: <strong class="text-slate-800">Điều Vận & Phân Bổ Vendor</strong></span>
@@ -567,6 +574,8 @@
     <div id="dispatch-journey-board-view" class="gss-scope flex-1 overflow-auto hidden flex-col mb-4 bg-white rounded-2xl border border-slate-200 p-2 sm:p-4">
         <div id="jboard-body" class="w-full"></div>
     </div>
+
+    {% include 'views/view_documents_tab.html' %}
 
     <!-- TAB 4: QUẢN LÝ VENDOR -->
     <div id="dispatch-vendor-admin-view" class="erp-table-container flex-1 overflow-hidden hidden flex-col shadow-sm mb-4">

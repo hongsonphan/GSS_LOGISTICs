@@ -129,8 +129,8 @@ def add_attachments(trip, stage, files, *, label='', meta=None, staff=False):
                 now = tz.now()
                 opt = optimize_and_resize_image(f)
                 stamped = _timemark(opt, f'GSS {tz.localtime(now):%d/%m/%Y %H:%M:%S} | {locked.trip_code} | {locked.container_number or ""} | {STAGE_LABELS[stage]}')
-                from apps.gss.docs import storage_rel_path
-                rel = storage_rel_path(locked, stage, seq, now, stamped.name, key=key)
+                from apps.gss.docs import TYPE_CODE, new_storage_path
+                rel, _stt = new_storage_path(locked, TYPE_CODE[stage], now, stamped.name)  # tên chuẩn ngay khi lưu (docs/17)
                 name = default_storage.save(rel, stamped)
                 saved_names.append(name)
                 cap = {'original': f'/media/{orig}', 'server_time': now.isoformat(), 'exif': exif,

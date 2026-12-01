@@ -55,6 +55,7 @@
   - [C12. Bản tin & Thông báo nội bộ](#c12-bản-tin--thông-báo-nội-bộ)
   - [C13. Chat nội bộ & Chuông thông báo](#c13-chat-nội-bộ--chuông-thông-báo)
   - [C14. Biểu đồ tùy biến trên Dashboard](#c14-biểu-đồ-tùy-biến-trên-dashboard)
+  - [C15. Quản lý Chứng từ](#c15-quản-lý-chứng-từ-tab-chứng-từ-trong-điều-vận)
 - **PHẦN D. HỎI ĐÁP & XỬ LÝ SỰ CỐ THƯỜNG GẶP**
   - [D1. Khi tạo lệnh, ô Tài xế hoặc Đầu kéo không có tên cần chọn?](#d1-khi-tạo-lệnh-ô-tài-xế-hoặc-đầu-kéo-không-có-tên-cần-chọn)
   - [D2. Chọn "Chi phí công ty", "Công ty chi hộ" hay "3PL chi hộ"?](#d2-chọn-chi-phí-công-ty-công-ty-chi-hộ-hay-3pl-chi-hộ)
@@ -476,9 +477,9 @@ Thanh công cụ container trên đơn Booking và Lệnh điều động đư�
 | **5** | Điều phối viên | Mở Tab **Quản lý Vendor** | Danh sách đối tác nhà xe | Quản trị tài khoản, token nhà xe; gia hạn hoặc **Thu hồi link tài xế** | Mọi thao tác cấp lại/thu hồi đều ghi nhật ký kiểm toán `AuditLog` |
 | **6** | Điều phối viên | Xử lý ngoại lệ chuyến (nếu có): Đổi tài xế, Báo neo đêm, Ghi nhận sự cố | Lý do phân lại xe, giờ neo xe, biên bản sự cố | Cập nhật chặng mới, link cũ của tài xế trước **bị vô hiệu hóa tức thì** | Phụ cấp neo đêm tự động đưa vào chi phí và lương tài xế |
 
-### C3.1. Bốn tab làm việc chuẩn hóa của màn hình Điều vận
+### C3.1. Các tab làm việc chuẩn hóa của màn hình Điều vận
 
-Thanh tab Điều vận được thiết kế tinh gọn với 4 tab chữ thường chuyên biệt:
+Thanh tab Điều vận có 4 tab nghiệp vụ dưới đây và tab thứ 5 **Chứng từ** (xem [C15](#c15-quản-lý-chứng-từ-tab-chứng-từ-trong-điều-vận)):
 1. **Lệnh điều độ:** Liệt kê các đơn booking (`BK...`) chưa phân bổ hoặc phân bổ chưa hết số cont. Điều độ bấm **`Xem`** để vào giao cont cho nhà xe.
 2. **Phân bổ & gán xe:** Mỗi dòng hiển thị một nhà xe trong một lệnh điều động, thể hiện rõ tỷ lệ *đã gán xe / tổng số cont*.
    - **Nút `Xem` chuẩn xác:** Mở trực tiếp Chi tiết Phiếu Vận Chuyển (`viewTripDetail`) của container. Trường hợp container chưa gán xe, hệ thống bật cảnh báo hướng dẫn mở Lệnh Điều Động.
@@ -875,6 +876,28 @@ $$	ext{Thực Lĩnh Net} = 	ext{Lương Ngày Công} + 	ext{Lương Chuyến} + 
 ```
 
 - Cho phép người dùng tự do thiết lập biểu đồ theo nhu cầu phân tích riêng mà không cần biết lập trình. Bấm **`Mặc định`** trên Dashboard để quay về biểu đồ chuẩn bất kỳ lúc nào.
+
+## C15. Quản lý Chứng từ (tab Chứng từ trong Điều vận)
+
+Nơi lưu toàn bộ ảnh và PDF tài xế chụp gửi về (EIR lấy cont, POD, EIR hạ rỗng, hóa đơn). Mở **Điều vận → tab Chứng từ** (cần quyền Xem phân hệ Chứng từ: Điều vận và Kế toán xem được, Điều vận duyệt).
+
+**Cây thư mục bên trái:** Tháng > Số B/L > Số cont. Bấm một nhánh để chỉ xem file của nhánh đó. Ô lọc phía trên: tìm theo B/L/cont/nhà xe, khách hàng, nhà xe, loại (EIR/POD/INV), chặng, tháng, khoảng ngày, trạng thái duyệt (chờ duyệt / đã duyệt / từ chối).
+
+**Xem và duyệt:**
+- Bấm ảnh để mở khung xem (ảnh hoặc PDF). Điều vận bấm **Duyệt** hoặc **Từ chối**; từ chối phải ghi lý do (từ 5 ký tự). Mỗi lần duyệt/từ chối đều ghi vào nhật ký hành trình.
+- File từ chối vẫn được giữ (không xóa); tài xế chụp lại thì file mới nằm cạnh file cũ. Mỗi chặng tối đa 10 file.
+
+**Cảnh báo thiếu chứng từ:** nút **Thiếu chứng từ** liệt kê chuyến chưa đủ chứng từ bắt buộc của từng bước (theo quy trình 7 bước), để gọi tài xế bổ sung.
+
+**Tải zip:** nút **Tải zip** theo B/L (gom các cont của B/L) hoặc theo cont. Tên file trong zip là tên chuẩn.
+
+**Tên file tự đặt:** `[Số_BL]_[Số_Cont]_[Mã_Vendor]_[Loại]_[YYYYMMDD]_[STT].đuôi`, ví dụ `BL987654_MSCU1234567_3PL001_POD_20261130_01.jpg`. Không cần đổi tên tay; file cũ đã được đổi bằng lệnh quản trị.
+
+**Lưu trữ nén (nút Cài đặt, chỉ người có quyền sửa):** bật "Nén lưu trữ" và chọn số tháng (mặc định 6, từ 1 đến 120). B/L đã hạ rỗng đủ cont và quá số tháng đó sẽ được nén thành một gói zip, kiểm tra từng file rồi mới xóa ảnh lẻ. Bản ghi chứng từ vẫn còn; mở file đã nén vẫn bình thường (dòng ghi "Đã nén vào gói B/L ..."). Việc nén do quản trị chạy bằng lệnh hoặc lịch tự động (xem runbook, mục 9).
+
+**Lưu ý:** không có nút xóa file; muốn bỏ ảnh sai thì Từ chối kèm lý do. Gói trong thư mục Archive chỉ mở được với quyền riêng "Kho lưu trữ" (mặc định quản trị và giám đốc).
+
+---
 
 ---
 

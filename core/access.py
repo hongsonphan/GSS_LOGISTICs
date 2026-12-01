@@ -133,6 +133,12 @@ _ROWS = [
     ('dispatch', 'dispatch', 'Chuyến xe, lệnh điều động & Vendor', 'Chuyến xe, lệnh điều động, mốc thời gian, chứng từ chuyến (Duyệt: các bước chốt của điều vận)', A_ALL,
      ['Tạo chuyến', 'Chi tiết chuyến', 'Sửa chuyến', 'Đổi trạng thái chuyến', 'Điều xe - tài xế', 'Lệnh điều động / lệnh vận chuyển nhà xe', 'Chứng từ, chi phí chuyến'], ''),
 
+    ('dispatch', 'documents', 'Quản lý Chứng từ (kho file hiện trường)', 'Kho ảnh/chứng từ tài xế gửi về: xem, lọc, duyệt hoặc trả lại, tải zip theo B/L, cài đặt nén lưu trữ (Sửa)', ['view', 'edit', 'approve', 'export'],
+     ['Cây thư mục Tháng - B/L - Cont', 'Duyệt / trả lại chứng từ', 'Tải zip theo B/L hoặc cont', 'Cảnh báo thiếu chứng từ', 'Cài đặt nén lưu trữ sau n tháng'], ''),
+
+    ('dispatch', 'documents_archive', 'Kho lưu trữ nén (mở zip Archive)', 'Mở / tải gói zip lưu trữ chứng từ trong thư mục Archive. Mặc định chỉ Admin và Giám đốc', ['view'],
+     ['Mở gói zip lưu trữ chứng từ'], ''),
+
     ('depot', 'depot', 'Bãi depot (Thủ bãi)', 'Gate-in/Gate-out container, ảnh hiện trạng, tồn bãi, xuất Excel bãi', ['view', 'create', 'edit', 'export'],
      ['Gate-in / Gate-out', 'Ảnh hiện trạng', 'Tồn bãi', 'Xuất Excel bãi'], ''),
 
@@ -256,11 +262,11 @@ GROUPS = [
     ('hr', 'Nhân sự', 'Hồ sơ nhân viên và tài khoản đăng nhập', 'ph-users-three',
      _m(dashboard='view', hr=ALL, master_data='view')),
     ('accounting', 'Kế toán', 'Sổ quỹ, quyết toán, tạm ứng, sổ sách, lương, báo cáo tài chính', 'ph-calculator',
-     _m(dashboard='view', **ACC_ALL, pricing=ALL, advances=ALL, ledger=ALL, hr='view export', reports_fin=VIEW,
+     _m(dashboard='view', documents=VIEW, **ACC_ALL, pricing=ALL, advances=ALL, ledger=ALL, hr='view export', reports_fin=VIEW,
         reports_ops=VIEW, sales=VIEW, dispatch=VIEW, master_data='view', cfg_company='view', **CFG_ALL,
         rpt_crm_quotations=VIEW, rpt_active_bookings=VIEW)),
     ('dispatch', 'Điều vận & Vendor', 'Chuyến xe, lệnh điều động, tạm ứng tài xế, quỹ điều vận', 'ph-truck',
-     _m(dashboard='view', dispatch=ALL, depot=ALL, advances=ALL, fleet='view create edit export', customs='view', sales=VIEW,
+     _m(dashboard='view', dispatch=ALL, documents='view approve export', depot=ALL, advances=ALL, fleet='view create edit export', customs='view', sales=VIEW,
         reports_ops=VIEW, master_data='view', cfg_company='view', **CFG_ALL,
         rpt_crm_quotations=VIEW, rpt_active_bookings=VIEW, rpt_driver_advances=VIEW)),
     ('operations', 'Vận hành', 'Đội xe, rơ-moóc, bảo dưỡng, đăng kiểm, bãi xe', 'ph-wrench',
@@ -324,7 +330,7 @@ POSITIONS = {
                                               **{k: 'delete' for k in CFG_DATA_KEYS})),
     'LEAD_DISPATCH': ('dispatch', {}, {}),
     'DISPATCHER': ('dispatch', {}, {}),
-    'DISPATCH_ASST': ('dispatch', {}, _m(dispatch='delete approve', advances='delete approve', **{k: 'delete' for k in CFG_DATA_KEYS})),
+    'DISPATCH_ASST': ('dispatch', {}, _m(dispatch='delete approve', documents='approve', advances='delete approve', **{k: 'delete' for k in CFG_DATA_KEYS})),
     'YARD_KEEPER': ('yard', {}, {}),
     'DRIVER': ('', _m(dashboard='view', master_data='view'), {}),
     'LEAD_SALES': ('sales', {}, {}),

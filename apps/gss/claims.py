@@ -36,6 +36,19 @@ def _save_file(f, folder):
     return f'/media/{name}'
 
 
+def _save_invoice_file(f, trip, *, image=True):
+    """Ảnh/XML hoá đơn, biên lai: đổi tên chuẩn ngay khi lưu (loại INV) vào Storage/.../Hoa_Don_Nang_Ha_OCR (docs/17).
+    Không có chuyến thì giữ đường lưu cũ (khoá ngẫu nhiên)."""
+    if trip is None:
+        return _save_file(f, 'gss_invoices/img') if image else None
+    from apps.gss.docs import save_standard
+    if image:
+        from core.validators import optimize_and_resize_image, validate_uploaded_document
+        validate_uploaded_document(f)
+        f = optimize_and_resize_image(f)
+    return save_standard(trip, f, 'INV', getattr(f, 'name', '') or ('hoadon.jpg' if image else 'hoadon.xml'), 'INVOICE')
+
+
 # ------------------------------------------------------------------ khai chi phí
 @transaction.atomic
 def submit_claim(trip, *, charge_code, amount, description='', photo=None, payer='VENDOR', bill_to_customer=None, user=None, label=''):
@@ -51,7 +64,7 @@ def submit_claim(trip, *, charge_code, amount, description='', photo=None, payer
     staff = user is not None and getattr(user, 'is_authenticated', False)
     if photo is None and not staff:
         raise ValidationError('Phải chụp ảnh hoá đơn/biên lai khi khai chi phí.')
-    path = _save_file(photo, f'gss_claims/{trip.trip_code}') if photo is not None else ''
+    path = _save_invoice_file(photo, trip) if photo is not None else ''
     if CostClaim.objects.filter(trip=trip, is_deleted=False).count() >= 30:
         raise ValidationError('Chuyến đã có quá nhiều khoản khai.')
     claim = CostClaim.objects.create(
@@ -241,10 +254,13 @@ def register_invoice(data, *, trip=None, claim=None, source='MANUAL', user=None,
                    lookup_url=str(data.get('lookup_url') or '')[:255], raw_qr=str(data.get('raw_qr') or '')[:2000], source=source,
                    trip=trip, company=trip.company if trip else None)
     if xml_file is not None:
-        name = default_storage.save(f'gss_invoices/xml/{uuid.uuid4().hex}.xml', xml_file)
-        inv.xml_path = f'/media/{name}'
+        if trip is not None:
+            inv.xml_path = _save_invoice_file(xml_file, trip, image=False)
+        else:
+            name = default_storage.save(f'gss_invoices/xml/{uuid.uuid4().hex}.xml', xml_file)
+            inv.xml_path = f'/media/{name}'
     if image is not None:
-        inv.image_path = _save_file(image, 'gss_invoices/img')
+        inv.image_path = _save_invoice_file(image, trip)
     inv.checks = _checks(inv, trip, claim.amount if claim else None)
     try:
         with transaction.atomic():
@@ -272,8 +288,11 @@ def attach_xml(inv, data_bytes, fileobj=None):
                                                                money(parsed['total_amount']))
     if fileobj is not None:
         fileobj.seek(0)
-        name = default_storage.save(f'gss_invoices/xml/{uuid.uuid4().hex}.xml', fileobj)
-        inv.xml_path = f'/media/{name}'
+        if inv.trip is not None:
+            inv.xml_path = _save_invoice_file(fileobj, inv.trip, image=False)
+        else:
+            name = default_storage.save(f'gss_invoices/xml/{uuid.uuid4().hex}.xml', fileobj)
+            inv.xml_path = f'/media/{name}'
     claim = inv.claims.filter(is_deleted=False).first()
     inv.checks = {**_checks(inv, inv.trip, claim.amount if claim else None),
                   'xml_vs_previous': {'before': before['total'], 'xml': str(inv.total_amount),

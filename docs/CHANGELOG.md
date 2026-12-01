@@ -3,6 +3,24 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-12-01 – Quản lý Chứng từ: kho file chuẩn, tab Chứng từ, nén lưu trữ theo B/L
+
+### Added
+- **Phân hệ Quản lý Chứng từ** (`apps/documents`): bảng `StoredFile` (mã công khai, sha256, kích thước, trạng thái LIVE/ARCHIVED), `ArchiveBundle`, `DocumentSettings`; `TripDocument` thêm `stored_file`, `reject_reason`. Migration `0003_file_store`, `0004_backfill_stored_file`.
+- **Tab Chứng từ** trong Điều vận: cây Tháng > B/L > Cont, lọc, lưới ảnh/PDF, khung xem, duyệt/từ chối (lý do ≥ 5 ký tự, ghi nhật ký hành trình), cảnh báo thiếu chứng từ theo `gss_workflow`, tải zip theo B/L hoặc cont, modal Cài đặt lưu trữ. API `/api/documents/*` (xem `docs/07-api-reference.md` mục 16).
+- **Quy tắc tên file tự động** `[Số_BL]_[Số_Cont]_[Mã_Vendor]_[Loại]_[YYYYMMDD]_[STT]` và kho `<MÃ>_Storage/<Năm_Tháng>/<Số_BL>/<Số_Cont>/…` (mỗi công ty một gốc); hóa đơn/biên lai khai chi cũng vào kho (loại INV). Lệnh `rename_stored_files` đổi file cũ (đã chạy trên stack 8086: 37 file, 0 lỗi), `fill_stored_files` bổ sung sha256.
+- **Nén lưu trữ GĐ4:** lệnh `archive_stored_files` (chạy thử mặc định, `--apply`, `--restore`): B/L đã hạ rỗng đủ cont quá n tháng (mặc định 6) → `<MÃ>_Archive/<Năm>/<Số_BL>.zip`, kiểm sha256 từng file trước khi xóa ảnh lẻ; file đã nén vẫn xem/tải zip/trả qua API. Đã thử đủ vòng nén – xem – khôi phục trên stack 8086.
+- **Quyền:** dòng `documents` (Điều vận xem/duyệt/xuất; Kế toán xem/xuất) và `documents_archive` (mở gói Archive, mặc định quản trị/giám đốc).
+- **Trang 404 riêng** (cả khi DEBUG; JSON cho `/api/`).
+
+### Changed
+- `core/media_views.py` kiểm quyền từng file trong `<MÃ>_Storage/`, `gss_claims/`, `gss_invoices/`, `<MÃ>_Archive/`.
+- Ảnh chứng từ tài xế tải lên lưu thẳng vào kho chuẩn với tên chuẩn; sha256 ghi ngay khi lưu.
+- `seed_gss_demo` chọn cont/biển số chưa dùng, báo lỗi rõ khi dòng bị từ chối.
+
+### Security
+- Không có API/nút xóa file chứng từ; Archive mở bằng quyền riêng; file lệch sha256 khi nén thì dừng. Phân tích còn lại (nhật ký truy cập, quét mã độc, link ký, mã hóa, sao lưu ngoài máy chủ, WORM): `docs/17-file-management.md` mục 6c.
+
 ## 2026-11-30 (g) – Phông bản in = phông giao diện (như Báo giá)
 
 ### Changed

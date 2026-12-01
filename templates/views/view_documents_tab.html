@@ -1,0 +1,80 @@
+<!-- TAB 5 ĐIỀU VẬN: QUẢN LÝ CHỨNG TỪ (kho ảnh/chứng từ tài xế gửi về). API: /api/documents/* ; quyền: phân hệ "documents" -->
+<div id="dispatch-documents-view" class="erp-table-container flex-1 min-h-0 overflow-hidden hidden flex-col shadow-sm mb-4">
+    <!-- Tầng 1: tiêu đề bộ lọc + thao tác -->
+    <div class="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap shrink-0">
+        <div class="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <i class="ph-bold ph-funnel text-teal-700"></i>
+            <span>Bộ Lọc &amp; Sắp Xếp: Chứng từ hiện trường</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <span id="doc-showing" class="text-xs font-bold text-slate-600">Hiển thị: 0 / 0</span>
+            <button type="button" id="doc-btn-missing" onclick="openDocMissingModal()" class="h-7 px-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" title="Chuyến đã qua bước cần chứng từ nhưng chặng chưa có file">
+                <i class="ph-bold ph-warning"></i><span>Thiếu chứng từ</span><span id="doc-missing-count">(0)</span>
+            </button>
+            <button type="button" data-access="documents:edit" onclick="openDocSettingsModal()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" title="Cài đặt nén lưu trữ sau n tháng">
+                <i class="ph-bold ph-gear"></i><span>Cài đặt lưu trữ</span>
+            </button>
+            <button type="button" onclick="resetDocFilters()" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i><span>Đặt lại</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Tầng 2: lưới ô lọc -->
+    <div class="px-4 py-2.5 bg-white border-b border-slate-200 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2 shrink-0">
+        <select id="doc-f-customer" onchange="applyDocFilters()" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600"><option value="">Tất cả khách hàng</option></select>
+        <select id="doc-f-vendor" onchange="applyDocFilters()" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600"><option value="">Tất cả nhà xe</option></select>
+        <select id="doc-f-type" onchange="applyDocFilters()" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600"><option value="">Tất cả loại chứng từ</option></select>
+        <select id="doc-f-stage" onchange="applyDocFilters()" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600"><option value="">Tất cả chặng</option></select>
+        <select id="doc-f-verify" onchange="applyDocFilters()" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600">
+            <option value="">Mọi trạng thái duyệt</option>
+            <option value="pending">Chờ duyệt</option>
+            <option value="verified">Đã duyệt</option>
+            <option value="rejected">Bị trả lại</option>
+        </select>
+        <input id="doc-f-from" type="date" onchange="applyDocFilters()" title="Từ ngày" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600">
+        <input id="doc-f-to" type="date" onchange="applyDocFilters()" title="Đến ngày" class="h-8 px-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600">
+        <div class="relative">
+            <i class="ph-bold ph-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input id="doc-f-q" type="search" placeholder="Số B/L, cont, mã chuyến..." oninput="debounceDocSearch()" class="h-8 w-full pl-7 pr-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-teal-600">
+        </div>
+    </div>
+
+    <!-- Dải số liệu (bấm để lọc nhanh) -->
+    <div class="px-4 py-2 bg-white border-b border-slate-200 flex items-center gap-x-5 gap-y-1 flex-wrap text-xs shrink-0">
+        <span class="font-bold text-slate-700"><i class="ph-bold ph-files text-teal-700"></i> <span id="doc-kpi-files">0</span> file</span>
+        <span class="font-bold text-slate-700"><i class="ph-bold ph-hard-drives text-slate-500"></i> <span id="doc-kpi-size">0 KB</span></span>
+        <button type="button" onclick="quickDocVerify('pending')" class="font-bold text-amber-700 hover:underline cursor-pointer"><i class="ph-bold ph-hourglass-medium"></i> Chờ duyệt: <span id="doc-kpi-pending">0</span></button>
+        <button type="button" onclick="quickDocVerify('rejected')" class="font-bold text-rose-700 hover:underline cursor-pointer"><i class="ph-bold ph-arrow-u-up-left"></i> Bị trả lại: <span id="doc-kpi-rejected">0</span></button>
+        <button type="button" onclick="openDocMissingModal()" class="font-bold text-rose-700 hover:underline cursor-pointer"><i class="ph-bold ph-warning"></i> Chặng thiếu chứng từ: <span id="doc-kpi-missing">0</span></button>
+    </div>
+
+    <!-- Thân: cây thư mục (trái) + lưới ảnh (phải) -->
+    <div class="flex-1 min-h-0 flex flex-col md:flex-row">
+        <aside class="md:w-72 md:min-w-72 max-h-64 md:max-h-none border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/60 overflow-auto shrink-0">
+            <div class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between sticky top-0 bg-slate-100 z-10">
+                <span>Tháng &gt; Số B/L &gt; Số cont</span>
+                <button type="button" onclick="selectDocNode('', '', '')" class="text-teal-700 hover:underline normal-case tracking-normal cursor-pointer">Tất cả</button>
+            </div>
+            <div id="doc-tree" class="py-1 text-sm"></div>
+        </aside>
+
+        <section class="flex-1 min-w-0 flex flex-col">
+            <div class="px-4 py-2 border-b border-slate-200 bg-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <div id="doc-selected" class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i class="ph-bold ph-folder-open text-teal-700"></i><span>Tất cả chứng từ</span></div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="doc-zip-bl" data-access="documents:export" onclick="downloadDocZip('bl')" class="hidden h-7 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-zip"></i><span>Tải zip theo B/L</span></button>
+                    <button type="button" id="doc-zip-cont" data-access="documents:export" onclick="downloadDocZip('cont')" class="hidden h-7 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-zip"></i><span>Tải zip theo cont</span></button>
+                </div>
+            </div>
+            <div id="doc-grid" class="flex-1 min-h-0 overflow-auto p-4 grid gap-3 content-start auto-rows-max grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6"></div>
+            <div class="px-4 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs shrink-0">
+                <span id="doc-page-info" class="font-bold text-slate-600">—</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="doc-prev" onclick="goDocPage(-1)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Trang trước</button>
+                    <button type="button" id="doc-next" onclick="goDocPage(1)" class="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Trang sau</button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

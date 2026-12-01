@@ -37,6 +37,7 @@
 19. [Chi tiết UI — Hệ thống Báo cáo (view_reports.html)](#19-chi-tiết-ui--hệ-thống-báo-cáo-view_reportshtml)
 20. [Phân hệ Sự cố Vận tải (OS&D — TripException)](#20-phân-hệ-sự-cố-vận-tải-osd--tripexception)
 21. [Phân hệ Chứng từ Pháp lý (TripDocument)](#21-phân-hệ-chứng-từ-pháp-lý-tripdocument)
+    - [21b. Quản lý Chứng từ (kho file)](#21b-quản-lý-chứng-từ-kho-file-appsdocuments)
 22. [Tổng hợp Models & Counts](#22-tổng-hợp-models--counts)
 23. [Hướng dẫn Cập nhật Tài liệu này](#-hướng-dẫn-cập-nhật-tài-liệu-này)
 
@@ -805,6 +806,18 @@ READY → ARRIVED_AT_PICKUP → LOADED_ON_VEHICLE → ARRIVED_AT_DELIVERY
 - `extracted_container_no` — Số cont tự động nhận diện
 - `extracted_seal_no` — Số seal tự động nhận diện
 - **Nghiệm thu** bởi điều phối viên: `is_verified`, `verified_by`, `verified_at`
+
+---
+
+## 21b. Quản lý Chứng từ (kho file, `apps/documents`)
+
+Thiết kế và quyết định: [`17-file-management.md`](17-file-management.md). Đã có:
+- **Kho file chuẩn** `<MÃ>_Storage/<Năm_Tháng>/<Số_BL>/<Số_Cont>/<Thư_mục>/<tên chuẩn>` (GPX cho công ty mặc định, `C<id>` cho công ty khác); tên file tự đặt khi lưu theo quy tắc `[BL]_[CONT]_[VENDOR]_[LOẠI]_[YYYYMMDD]_[STT]`; lệnh `rename_stored_files` đổi file cũ.
+- **`StoredFile`** (mã công khai, đường dẫn, sha256, kích thước, trạng thái LIVE/ARCHIVED); `TripDocument` giữ vai trò liên kết chuyến, kèm `reject_reason`.
+- **Tab Chứng từ** trong Điều vận: cây Tháng > B/L > Cont, lọc, lưới ảnh/PDF, khung xem, duyệt/từ chối (có lý do, ghi nhật ký hành trình), cảnh báo thiếu chứng từ theo `gss_workflow`, tải zip theo B/L hoặc cont, modal cài đặt.
+- **Quyền:** `documents` (Điều vận xem/duyệt/xuất, Kế toán xem/xuất); `documents_archive` (mở gói Archive, mặc định quản trị/giám đốc).
+- **Nén lưu trữ theo B/L** (`archive_stored_files`): sau n tháng (mặc định 6, cài ở modal) nén thành `<MÃ>_Archive/<Năm>/<Số_BL>.zip`, kiểm sha256 từng file trước khi xóa ảnh lẻ; file đã nén vẫn xem/tải được; khôi phục bằng `--restore`.
+- **Trang 404 riêng** (kể cả khi DEBUG), JSON cho `/api/`.
 
 ---
 

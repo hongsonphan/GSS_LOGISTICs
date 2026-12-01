@@ -1,0 +1,88 @@
+<!-- MODAL QUẢN LÝ CHỨNG TỪ: xem & duyệt file, danh sách thiếu chứng từ, cài đặt nén lưu trữ (JS: dispatch/documents.js) -->
+
+<!-- Xem file + duyệt / trả lại -->
+<div id="modal-doc-viewer" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 hidden p-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 w-full max-w-5xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div class="px-5 py-3 bg-gradient-to-r from-teal-800 to-teal-950 text-white flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <h3 id="docv-title" class="text-base font-bold font-heading truncate">Chứng từ</h3>
+                <p id="docv-sub" class="text-xs text-teal-100 truncate"></p>
+            </div>
+            <button type="button" onclick="closeDocViewer()" class="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer" title="Đóng"><i class="ph-bold ph-x text-lg"></i></button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-auto flex flex-col md:flex-row">
+            <div id="docv-media" class="flex-1 min-h-[280px] bg-slate-100 flex items-center justify-center overflow-auto"></div>
+            <div class="md:w-80 md:min-w-80 border-t md:border-t-0 md:border-l border-slate-200 p-4 space-y-3 text-sm overflow-auto">
+                <dl id="docv-meta" class="space-y-2"></dl>
+                <div id="docv-reject-box" class="hidden">
+                    <label for="docv-reason" class="block text-xs md:text-[13px] font-bold text-slate-700 mb-1.5">Lý do trả lại <span class="text-rose-600">*</span></label>
+                    <textarea id="docv-reason" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20" placeholder="Ví dụ: ảnh mờ, thiếu mặt seal, chụp lại"></textarea>
+                    <p id="docv-reason-err" class="hidden mt-1 text-xs font-bold text-rose-700"></p>
+                </div>
+            </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="stepDocViewer(-1)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-caret-left"></i>Trước</button>
+                <button type="button" onclick="stepDocViewer(1)" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">Sau<i class="ph-bold ph-caret-right"></i></button>
+                <a id="docv-open" href="#" target="_blank" rel="noopener" class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold inline-flex items-center gap-1.5"><i class="ph-bold ph-arrow-square-out"></i>Mở tab mới</a>
+            </div>
+            <div class="flex items-center gap-2" data-access="documents:approve">
+                <button type="button" id="docv-btn-reject" onclick="submitDocReview('reject')" class="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-arrow-u-up-left"></i><span>Trả lại</span></button>
+                <button type="button" id="docv-btn-approve" onclick="submitDocReview('approve')" class="btn-keep-solid h-8 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-check-circle"></i><span>Duyệt</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Danh sách thiếu chứng từ -->
+<div id="modal-doc-missing" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 hidden p-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
+        <div class="px-5 py-3 bg-gradient-to-r from-teal-800 to-teal-950 text-white flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold font-heading">Chặng thiếu chứng từ</h3>
+                <p class="text-xs text-teal-100">Chuyến đã qua bước cần ảnh bắt buộc nhưng chặng đó chưa có file nào</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-doc-missing')" class="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer" title="Đóng"><i class="ph-bold ph-x text-lg"></i></button>
+        </div>
+        <div class="overflow-auto flex-1 min-h-0">
+            <table class="w-full text-left" data-no-toolbar="true">
+                <thead class="bg-slate-100 text-xs font-bold uppercase tracking-wider text-slate-700 sticky top-0">
+                    <tr><th class="px-4 py-2.5">Mã chuyến</th><th class="px-4 py-2.5">Số B/L</th><th class="px-4 py-2.5">Số cont</th><th class="px-4 py-2.5">Khách hàng</th><th class="px-4 py-2.5">Chặng thiếu</th></tr>
+                </thead>
+                <tbody id="docm-body" class="divide-y divide-slate-100 text-[13px]"></tbody>
+            </table>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <button type="button" onclick="closeModal('modal-doc-missing')" class="h-8 px-4 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<!-- Cài đặt nén lưu trữ -->
+<div id="modal-doc-settings" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 hidden p-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 w-full max-w-md overflow-hidden flex flex-col">
+        <div class="px-5 py-3 bg-gradient-to-r from-teal-800 to-teal-950 text-white flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold font-heading">Cài đặt nén lưu trữ chứng từ</h3>
+                <p class="text-xs text-teal-100">Gom file của B/L đã đóng hồ sơ thành một gói zip</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-doc-settings')" class="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer" title="Đóng"><i class="ph-bold ph-x text-lg"></i></button>
+        </div>
+        <div class="p-5 space-y-4">
+            <label class="flex items-center gap-2 text-sm font-semibold text-slate-800 cursor-pointer">
+                <input type="checkbox" id="docs-archive-enabled" class="w-4 h-4 accent-teal-700"> Bật nén lưu trữ định kỳ
+            </label>
+            <div>
+                <label for="docs-archive-months" class="block text-xs md:text-[13px] font-bold text-slate-700 mb-1.5">Nén B/L đã đóng hồ sơ quá (tháng) <span class="text-rose-600">*</span></label>
+                <input id="docs-archive-months" type="number" inputmode="numeric" min="1" max="120" class="h-10 w-full px-3.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20">
+                <p id="docs-archive-err" class="hidden mt-1 text-xs font-bold text-rose-700"></p>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">Chỉ xóa ảnh lẻ trên đĩa sau khi gói zip đã được mở lại và kiểm đủ file, đúng mã kiểm tra. Bản ghi chứng từ luôn được giữ.</p>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="closeModal('modal-doc-settings')" class="h-8 px-4 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer">Đóng</button>
+            <button type="button" id="docs-settings-save" onclick="saveDocSettings()" class="btn-keep-solid h-8 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-floppy-disk"></i><span>Lưu</span></button>
+        </div>
+    </div>
+</div>

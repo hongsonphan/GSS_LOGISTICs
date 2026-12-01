@@ -10,6 +10,7 @@ from apps.dispatch.gss_views import qr_trip_page_view
 from apps.dispatch.api_views import gss as gss_api
 from apps.dispatch.api_views import gss_booking as gss_booking_api
 from apps.dispatch.api_views import gss_ops as gss_ops_api
+from apps.documents import api as doc_api
 from apps.depot_yard import api as depot_api
 from apps.qr_tracking import api as qr_api
 from apps.dispatch.views import index_view, login_view, logout_view, public_tracking_view, help_view, news_detail_page_view
@@ -270,6 +271,14 @@ urlpatterns = [
     path('api/gss/bookings/<int:pk>/', gss_booking_api.GssBookingDetailAPIView.as_view()),
     path('api/gss/bookings/<int:pk>/documents/', gss_booking_api.GssBookingDocumentsAPIView.as_view()),
     path('api/gss/bookings/<int:pk>/documents/<int:doc_id>/', gss_booking_api.GssBookingDocumentsAPIView.as_view()),
+    path('api/documents/files/', doc_api.FilesAPI.as_view()),
+    path('api/documents/files/<uuid:public_id>/review/', doc_api.ReviewAPI.as_view()),
+    path('api/documents/options/', doc_api.OptionsAPI.as_view()),
+    path('api/documents/tree/', doc_api.TreeAPI.as_view()),
+    path('api/documents/summary/', doc_api.SummaryAPI.as_view()),
+    path('api/documents/missing/', doc_api.MissingAPI.as_view()),
+    path('api/documents/zip/', doc_api.ZipAPI.as_view()),
+    path('api/documents/settings/', doc_api.SettingsAPI.as_view()),
     path('api/gss/manual-trips/', gss_ops_api.GssManualTripAPIView.as_view()),
     path('api/gss/trips-export/', gss_ops_api.GssTripExportAPIView.as_view()),
     path('api/gss/search/', gss_ops_api.GssGlobalSearchAPIView.as_view()),

@@ -1,4 +1,5 @@
 import logging
+from django.conf import settings
 from django.shortcuts import render
 from django.http import JsonResponse
 from rest_framework.views import exception_handler
@@ -24,7 +25,22 @@ def custom_404_view(request, exception=None):
             'message': 'Đường dẫn API không tồn tại hoặc đã dời đổi.',
             'error': 'Đường dẫn API không tồn tại hoặc đã dời đổi.'
         }, status=404)
-    return render(request, '404.html', status=404)
+    is_file = request.path.startswith(settings.MEDIA_URL)
+    return render(request, '404.html', {'is_file': is_file}, status=404)
+
+
+class Custom404PageMiddleware:
+    """Khi DEBUG=True Django tự vẽ trang 404 kỹ thuật (màu vàng, lộ danh sách URL); thay bằng trang 404 riêng của GSS
+    cho mọi phản hồi 404 dạng HTML. Khi DEBUG=False handler404 đã lo, middleware này không làm gì."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if settings.DEBUG and response.status_code == 404 and 'text/html' in response.get('Content-Type', ''):
+            return custom_404_view(request)
+        return response
 
 
 def custom_500_view(request):

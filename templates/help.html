@@ -234,7 +234,7 @@
 <a href="#sec-c2-3" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C2.3. Công thái học phân bổ container cho Nhà xe (Fitts&#x27;s Law)</a>
 <a href="#sec-c3" class="nav-link flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-teal-800 transition-all font-semibold text-[13px]"><span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span><span class="truncate">C3. Điều vận</span></a>
 <a href="#sec-quy-tr-nh-i-u-ph-t-l-nh-ki-m-so-t-h-nh-tr-nh-xe-workflow" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">QUY TRÌNH ĐIỀU ĐỘ, PHÁT LỆNH &amp; KIỂM SOÁT HÀNH TRÌNH XE (WORKFLOW)</a>
-<a href="#sec-c3-1" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C3.1. Bốn tab làm việc chuẩn hóa của màn hình Điều vận</a>
+<a href="#sec-c3-1" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C3.1. Các tab làm việc chuẩn hóa của màn hình Điều vận</a>
 <a href="#sec-c3-2" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C3.2. Mười bảy (17) Khóa Bất Biến Bảo Vệ Hành Trình Xe</a>
 <a href="#sec-c3-3" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C3.3. Phát lệnh xe nhà, Xe bạn 3PL &amp; Chạy cắt kéo</a>
 <a href="#sec-c3-4" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">C3.4. Cập nhật neo đêm sau 0h &amp; Phí lưu xe</a>
@@ -266,6 +266,7 @@
 <a href="#sec-quy-tr-nh-giao-ti-p-t-c-th-i-nh-n-th-ng-b-o-workflow" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">QUY TRÌNH GIAO TIẾP TỨC THỜI &amp; NHẬN THÔNG BÁO (WORKFLOW)</a>
 <a href="#sec-c14" class="nav-link flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-teal-800 transition-all font-semibold text-[13px]"><span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span><span class="truncate">C14. Biểu đồ tùy biến trên Dashboard</span></a>
 <a href="#sec-quy-tr-nh-t-o-bi-u-ph-n-t-ch-theo-nhu-c-u-workflow" class="nav-link block pl-8 pr-2.5 py-1 rounded-lg text-slate-600 hover:text-teal-800 text-[12.5px] truncate">QUY TRÌNH TẠO BIỂU ĐỒ PHÂN TÍCH THEO NHU CẦU (WORKFLOW)</a>
+<a href="#sec-c15" class="nav-link flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-teal-800 transition-all font-semibold text-[13px]"><span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span><span class="truncate">C15. Quản lý Chứng từ (tab Chứng từ trong Điều vận)</span></a>
 </div></div>
 <div class="tree-parent-group border-b border-slate-100 pb-2.5">
 <div class="tree-header flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-50 cursor-pointer font-bold text-teal-900 group" onclick="toggleTreeGroup(this)">
@@ -1290,8 +1291,8 @@ Khai báo số dư khởi tạo tại thời điểm bắt đầu đưa hệ th�
 </tbody>
 </table></div>
 </div>
-<div id="sec-c3-1" class="scroll-mt-24 space-y-3 pt-2"><h4 class="text-base font-bold text-slate-900 font-heading">C3.1. Bốn tab làm việc chuẩn hóa của màn hình Điều vận</h4>
-<p class="leading-relaxed">Thanh tab Điều vận được thiết kế tinh gọn với 4 tab chữ thường chuyên biệt:</p>
+<div id="sec-c3-1" class="scroll-mt-24 space-y-3 pt-2"><h4 class="text-base font-bold text-slate-900 font-heading">C3.1. Các tab làm việc chuẩn hóa của màn hình Điều vận</h4>
+<p class="leading-relaxed">Thanh tab Điều vận có 4 tab nghiệp vụ dưới đây và tab thứ 5 <strong class="font-bold text-slate-900">Chứng từ</strong> (xem <a href="#c15-quản-lý-chứng-từ-tab-chứng-từ-trong-điều-vận">C15</a>):</p>
 <ol class="list-decimal pl-5 space-y-1.5">
 <li><strong class="font-bold text-slate-900">Lệnh điều độ:</strong> Liệt kê các đơn booking (<code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-xs">BK...</code>) chưa phân bổ hoặc phân bổ chưa hết số cont. Điều độ bấm <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 border border-teal-300 whitespace-nowrap">Xem</span> để vào giao cont cho nhà xe.</li>
 <li><strong class="font-bold text-slate-900">Phân bổ &amp; gán xe:</strong> Mỗi dòng hiển thị một nhà xe trong một lệnh điều động, thể hiện rõ tỷ lệ <em>đã gán xe / tổng số cont</em>.<ul class="list-disc pl-5 space-y-1.5">
@@ -2042,6 +2043,23 @@ $$  ext{Thực Lĩnh Net} =    ext{Lương Ngày Công} +  ext{Lương Chuyến}
 <li>Cho phép người dùng tự do thiết lập biểu đồ theo nhu cầu phân tích riêng mà không cần biết lập trình. Bấm <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 border border-teal-300 whitespace-nowrap">Mặc định</span> trên Dashboard để quay về biểu đồ chuẩn bất kỳ lúc nào.</li>
 </ul>
 </div>
+</div>
+</section>
+<section id="sec-c15" class="help-section scroll-mt-24 space-y-4 pb-8 border-b border-slate-200">
+<h3 class="text-lg sm:text-xl font-black text-slate-900 font-heading">C15. Quản lý Chứng từ (tab Chứng từ trong Điều vận)</h3>
+<div class="text-sm text-slate-700 space-y-3">
+<p class="leading-relaxed">Nơi lưu toàn bộ ảnh và PDF tài xế chụp gửi về (EIR lấy cont, POD, EIR hạ rỗng, hóa đơn). Mở <strong class="font-bold text-slate-900">Điều vận → tab Chứng từ</strong> (cần quyền Xem phân hệ Chứng từ: Điều vận và Kế toán xem được, Điều vận duyệt).</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Cây thư mục bên trái:</strong> Tháng &gt; Số B/L &gt; Số cont. Bấm một nhánh để chỉ xem file của nhánh đó. Ô lọc phía trên: tìm theo B/L/cont/nhà xe, khách hàng, nhà xe, loại (EIR/POD/INV), chặng, tháng, khoảng ngày, trạng thái duyệt (chờ duyệt / đã duyệt / từ chối).</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Xem và duyệt:</strong></p>
+<ul class="list-disc pl-5 space-y-1.5">
+<li>Bấm ảnh để mở khung xem (ảnh hoặc PDF). Điều vận bấm <strong class="font-bold text-slate-900">Duyệt</strong> hoặc <strong class="font-bold text-slate-900">Từ chối</strong>; từ chối phải ghi lý do (từ 5 ký tự). Mỗi lần duyệt/từ chối đều ghi vào nhật ký hành trình.</li>
+<li>File từ chối vẫn được giữ (không xóa); tài xế chụp lại thì file mới nằm cạnh file cũ. Mỗi chặng tối đa 10 file.</li>
+</ul>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Cảnh báo thiếu chứng từ:</strong> nút <strong class="font-bold text-slate-900">Thiếu chứng từ</strong> liệt kê chuyến chưa đủ chứng từ bắt buộc của từng bước (theo quy trình 7 bước), để gọi tài xế bổ sung.</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Tải zip:</strong> nút <strong class="font-bold text-slate-900">Tải zip</strong> theo B/L (gom các cont của B/L) hoặc theo cont. Tên file trong zip là tên chuẩn.</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Tên file tự đặt:</strong> <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-xs">[Số_BL]_[Số_Cont]_[Mã_Vendor]_[Loại]_[YYYYMMDD]_[STT].đuôi</code>, ví dụ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-xs">BL987654_MSCU1234567_3PL001_POD_20261130_01.jpg</code>. Không cần đổi tên tay; file cũ đã được đổi bằng lệnh quản trị.</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Lưu trữ nén (nút Cài đặt, chỉ người có quyền sửa):</strong> bật "Nén lưu trữ" và chọn số tháng (mặc định 6, từ 1 đến 120). B/L đã hạ rỗng đủ cont và quá số tháng đó sẽ được nén thành một gói zip, kiểm tra từng file rồi mới xóa ảnh lẻ. Bản ghi chứng từ vẫn còn; mở file đã nén vẫn bình thường (dòng ghi "Đã nén vào gói B/L ..."). Việc nén do quản trị chạy bằng lệnh hoặc lịch tự động (xem runbook, mục 9).</p>
+<p class="leading-relaxed"><strong class="font-bold text-slate-900">Lưu ý:</strong> không có nút xóa file; muốn bỏ ảnh sai thì Từ chối kèm lý do. Gói trong thư mục Archive chỉ mở được với quyền riêng "Kho lưu trữ" (mặc định quản trị và giám đốc).</p>
 </div>
 </section>
 <div id="sec-group-4"><h2 class="text-xl sm:text-2xl font-black text-slate-900 uppercase font-heading tracking-tight border-b-2 border-slate-900 pb-3 mb-8">PHẦN D. HỎI ĐÁP &amp; XỬ LÝ SỰ CỐ THƯỜNG GẶP</h2></div>

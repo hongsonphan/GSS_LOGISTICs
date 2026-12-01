@@ -79,12 +79,22 @@ class Command(BaseCommand):
             dropoff_location='BÃI RỖNG ICD LONG BÌNH', loading_date=today, dem_start_date=today - datetime.timedelta(days=2), free_time_demurrage=7,
             det_start_date=today - datetime.timedelta(days=2), free_time_detention=7, booking_type='EXPORT_FCL')
         allocs = [vs.create_allocation(bk, s, n)[0] for s, n in zip(subs, (5, 3, 2))]
-        plates = iter(f'51C-{i:03d}.{i:02d}' for i in range(100, 200))
-        conts = iter(['CSQU3054383', 'MSKU0000000', 'TGHU0000000', 'TCNU1234560', 'OOLU1234567', 'HLXU1234560', 'EGHU1234560', 'ZIMU1234560'])
+        from apps.fleet.models import Trailer, Vehicle
+        used_v = set(Vehicle.all_objects.values_list('license_plate', flat=True))
+        used_t = set(Trailer.all_objects.values_list('license_plate', flat=True))
+        plates = iter(p for p in (f'51C-{i:03d}.{i % 100:02d}' for i in range(100, 600)) if p not in used_v)
+        trailers = iter(p for p in (f'51R-{i:03d}.{i % 100:02d}' for i in range(100, 600)) if p not in used_t)
+        # bỏ qua số cont đã có chuyến (CSDL đã có dữ liệu thật thì seed không đụng vào), thêm số dự phòng cho đủ
+        used = set(DispatchTrip.all_objects.values_list('container_number', flat=True))
+        pool = ['CSQU3054383', 'MSKU0000000', 'TGHU0000000', 'TCNU1234560', 'OOLU1234567', 'HLXU1234560', 'EGHU1234560', 'ZIMU1234560']
+        conts = iter([c for c in pool + [f'DEMU{n:07d}' for n in range(1, 9)] if c not in used])
 
         def make(alloc, line, upto):
-            vs.submit_rows(alloc, [{'line_no': line, 'tractor_plate': next(plates), 'trailer_plate': f'51R-{line:03d}.9{line}', 'container_number': next(conts),
+            out = vs.submit_rows(alloc, [{'line_no': line, 'tractor_plate': next(plates), 'trailer_plate': next(trailers), 'container_number': next(conts),
                                     'seal_number': f'SEAL{alloc.id}{line}', 'driver_name': f'Tài xế {alloc.id}-{line}', 'driver_phone': f'09012345{alloc.id}{line}'}], source='dispatcher')
+            bad = [r for r in out.get('results', []) if not r.get('ok')]
+            if bad:
+                raise CommandError(f'Seed: dòng {line} bị từ chối: {bad[0]["errors"]}')
             trip = DispatchTrip.objects.get(vendor_allocation=alloc, vendor_line_no=line)
             for nxt in wf.STEPS[1:wf.STEPS.index(upto) + 1]:
                 stage = wf.EVIDENCE_STAGE.get(nxt)

@@ -1007,7 +1007,7 @@ class WorkflowPhasesTests(Base):
         self.assertFalse(r_api.json()['data']['ocr_configured'])
 
         rel = dc.storage_rel_path(t, 'PICKUP', 1, timezone.now(), 'img.jpg', key='abcd1234')
-        self.assertTrue(rel.startswith('Storage/'))
+        self.assertTrue(rel.startswith('GPX_Storage/'))
         self.assertIn('/Chung_Tu_Hanh_Trinh/', rel)
 
     def test_reassign_container_does_not_inflate_total_allocated_containers(self):

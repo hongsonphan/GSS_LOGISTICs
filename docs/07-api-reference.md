@@ -600,6 +600,25 @@ Tham số: `q` (tài khoản, IP), `kind`, `date_from`, `date_to`, `page`, `page
 
 ---
 
+## 16. QUẢN LÝ CHỨNG TỪ (`/api/documents/`)
+
+Quyền: dòng `documents` của ma trận (GET = Xem; duyệt = Duyệt; zip = Xuất; cài đặt = Sửa). Mọi truy vấn lọc theo công ty của người gọi; file khác công ty trả 404. Mã file là `public_id` (UUID).
+
+| Method | Đường dẫn | Mô tả |
+|---|---|---|
+| `GET` | `/api/documents/files/` | Danh sách file, 60/trang. Lọc: `q`, `customer`, `vendor`, `type` (EIR/POD/INV), `stage`, `month` (`YYYY-MM`), `date_from`, `date_to`, `verify` (`pending|verified|rejected`), `bl`, `cont`, `page`. Giá trị `__none__` = chưa có. Trả `{success, data:{items, total, page, page_size}}`; mỗi item có `id`, `url`, `name`, `type`, `stage`, `bl`, `cont`, `vendor`, `verified`, `review` (`pending|verified|rejected`), `reject_reason`, `size`, `archived`, `archive_bl` |
+| `POST` | `/api/documents/files/<uuid>/review/` | Duyệt/từ chối. Body `{"action":"approve"}` hoặc `{"action":"reject","reason":"…"}` (lý do ≥ 5 ký tự). Ghi `TrackingEventLog` `DOC_VERIFIED`/`DOC_REJECTED` |
+| `GET` | `/api/documents/options/` | Danh sách cho ô lọc (khách, nhà xe, loại, chặng, tháng) |
+| `GET` | `/api/documents/tree/` | Cây Tháng > B/L > Cont kèm số file |
+| `GET` | `/api/documents/summary/` | Số liệu tổng theo bộ lọc: `files`, `size_bytes`, `pending`, `rejected`, `missing` |
+| `GET` | `/api/documents/missing/` | Chuyến thiếu chứng từ bắt buộc theo bước (đọc từ `gss_workflow`) |
+| `GET` | `/api/documents/zip/` | Tải zip theo `bl` hoặc `cont` (quyền Xuất); `bl` hoặc `cont` bắt buộc một. Tên file trong zip là tên chuẩn; file đã nén được đọc từ gói |
+| `GET/PUT` | `/api/documents/settings/` | Cài đặt lưu trữ `{archive_enabled, archive_after_months}`; tháng 1–120; GET không ghi CSDL; PUT cần quyền Sửa |
+
+File: `GET /media/<MÃ>_Storage/...` kiểm quyền từng file qua `core/media_views.py` (đăng nhập, cùng công ty, có bản ghi chứng từ); `<MÃ>_Archive/...` cần thêm quyền `documents_archive`. Chưa đăng nhập: 404 (file) / 401 (API).
+
+---
+
 ## LƯU Ý KỸ THUẬT QUAN TRỌNG
 
 ### Zero Variance Enforcement

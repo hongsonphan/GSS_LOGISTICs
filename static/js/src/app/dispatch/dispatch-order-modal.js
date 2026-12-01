@@ -679,13 +679,13 @@ var allDispatchBookings = [];
 var loadedVcContainers = [];
 var vcSearchTimeout = null;
 
-// 4 tab: orders | allocations | journey | vendor-admin (khóa cũ 'vendor-containers' và 'trips' quy về journey)
+// 5 tab: orders | allocations | journey | vendor-admin | documents (khóa cũ 'vendor-containers' và 'trips' quy về journey)
 const DISPATCH_TAB_ICONS = {
-    'orders': 'ph-newspaper', 'allocations': 'ph-stack', 'journey': 'ph-navigation-arrow', 'vendor-admin': 'ph-identification-badge'
+    'orders': 'ph-newspaper', 'allocations': 'ph-stack', 'journey': 'ph-navigation-arrow', 'vendor-admin': 'ph-identification-badge', 'documents': 'ph-folders'
 };
 const DISPATCH_TAB_VIEWS = [
     'dispatch-orders-view', 'dispatch-allocations-view', 'dispatch-vendor-containers-view',
-    'dispatch-journey-board-view', 'dispatch-trips-view', 'dispatch-vendor-admin-view'
+    'dispatch-journey-board-view', 'dispatch-trips-view', 'dispatch-vendor-admin-view', 'dispatch-documents-view'
 ];
 
 function switchDispatchViewTab(tab) {
@@ -721,6 +721,9 @@ function switchDispatchViewTab(tab) {
         if (typeof loadAllocationsTab === 'function') loadAllocationsTab();
     } else if (tab === 'journey') {
         if (typeof setJourneyMode === 'function') setJourneyMode(window.currentJourneyMode || 'table');
+    } else if (tab === 'documents') {
+        show('dispatch-documents-view');
+        if (typeof loadDispatchDocumentsTab === 'function') loadDispatchDocumentsTab();
     } else {
         show('dispatch-vendor-admin-view');
         if (typeof loadVendorAdminTab === 'function') loadVendorAdminTab();

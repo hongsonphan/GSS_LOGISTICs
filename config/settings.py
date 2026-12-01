@@ -91,6 +91,7 @@ MIDDLEWARE = [
     'core.session_security.SessionSecurityMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.exceptions.Custom404PageMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -340,6 +341,8 @@ CSRF_FAILURE_VIEW = 'core.auth_views.csrf_failure'
 
 # Media: True khi Nginx có location /protected-media/ (internal) -> Nginx gửi file, Django chỉ kiểm quyền
 MEDIA_USE_X_ACCEL = _env_bool('MEDIA_USE_X_ACCEL', False)
+# Tiền tố thư mục gốc kho chứng từ của công ty mặc định: <PREFIX>_Storage/ (công ty khác tự có gốc riêng C<mã số>_Storage/)
+GSS_STORAGE_PREFIX = os.environ.get('GSS_STORAGE_PREFIX', 'GPX')
 
 
 # Khoá đăng nhập tạm thời sau nhiều lần sai mật khẩu

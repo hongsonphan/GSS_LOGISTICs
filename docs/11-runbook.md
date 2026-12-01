@@ -121,3 +121,25 @@ egister_backup_task.ps1 -RunNow` (go: `-Unregister`).
    *Chi hộ & hoá đơn*: gắn hoá đơn (ảnh có QR tự đọc / nhập tay / XML gốc), xác nhận, duyệt khoản khai. *Bảng kê đối soát*: lập theo khách/nhà xe + kỳ,
    chi hộ tách mục riêng, chốt (khoá + bút toán chi hộ), huỷ có lý do, xuất Excel. *Sổ sách kế toán*: phân hệ kế toán đầy đủ.
 8. Dữ liệu minh hoạ: `seed_gss_demo` nay thêm đơn **DEMO.BL.001** (6 cont MSC, 2 nhà xe, biểu giá, quy tắc DEM/DET, 1 chuyến hoàn tất có giá tự áp và 1 khoản chi hộ chờ duyệt).
+
+## 9. Quản lý Chứng từ: đổi tên file cũ, nén lưu trữ, cron
+
+Ba lệnh quản trị (chạy trong container `web`, mặc định chỉ chạy thử, **thêm `--apply` mới ghi/xóa**). Thiết kế: [`17-file-management.md`](17-file-management.md).
+
+```bash
+# bổ sung kích thước + sha256 cho file đã đăng ký (an toàn, chạy lại được)
+docker compose -p gss_logistics exec web python manage.py fill_stored_files
+# đổi tên + chuyển file cũ về cây chuẩn <MÃ>_Storage/ (không xóa/ghi đè; nhật ký CSV ở scratch/)
+docker compose -p gss_logistics exec web python manage.py rename_stored_files            # chạy thử
+docker compose -p gss_logistics exec web python manage.py rename_stored_files --apply
+# nén B/L đã đóng hồ sơ quá n tháng (n lấy từ Cài đặt của phân hệ; --months N để ép tạm)
+docker compose -p gss_logistics exec web python manage.py archive_stored_files           # liệt kê
+docker compose -p gss_logistics exec web python manage.py archive_stored_files --apply
+docker compose -p gss_logistics exec web python manage.py archive_stored_files --restore <id gói>
+```
+
+- Nén chỉ chạy cho công ty đã bật "Nén lưu trữ" trong modal Cài đặt (tùy chọn `--force` bỏ qua công tắc, `--company MÃ` giới hạn một công ty).
+- Mỗi B/L: băm sha256 → ghi zip tạm → mở lại đối chiếu từng file → mới đánh dấu đã nén và xóa ảnh lẻ. File lệch sha256 so với lúc lưu thì dừng B/L đó, không xóa gì. Lỗi một B/L không dừng các B/L khác.
+- **Cron khuyến nghị** (sau bản sao lưu 23:30, để gói zip mới nhất đã nằm trong bản sao): `30 1 * * 0 cd /home/ubuntu/GSS_LOGISTICS && docker compose exec -T web python manage.py archive_stored_files --apply >> /home/ubuntu/backups_gss/archive.log 2>&1` (mỗi Chủ nhật 01:30). Tạo lịch trên VPS là việc của người vận hành, không nằm trong mã.
+- Gói `<MÃ>_Archive/` và `<MÃ>_Storage/` đều nằm trong `media`, đã thuộc phạm vi `backup_vps.sh`. Trước lần nén thật đầu tiên trên môi trường mới: chạy sao lưu và chạy thử (không `--apply`) để xem danh sách.
+- Nginx: đường dẫn `/protected-media/` phải là `internal` (đã có trong `scripts/nginx_gss_logistics.conf`); mọi file đều đi qua `core/media_views.py` để kiểm quyền.

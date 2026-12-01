@@ -1,5 +1,8 @@
+import mimetypes
+import os
+
 from django.db import models
-from core.models import TimeStampedModel, SoftDeleteModel
+from core.models import CompanyOwnedModel, PublicIdModel, TimeStampedModel, SoftDeleteModel
 
 class DocumentType(models.TextChoices):
     EIR_PICKUP = 'EIR_PICKUP', 'Phiếu EIR Lấy Cont'
@@ -12,6 +15,100 @@ class DocumentType(models.TextChoices):
     INVOICE = 'INVOICE', 'Hóa đơn GTGT nâng hạ / cước'
     BOOKING_NOTE = 'BOOKING_NOTE', 'File Booking / Lệnh cấp rỗng'
 
+
+class ArchiveBundle(CompanyOwnedModel, TimeStampedModel):
+    """Gói zip lưu trữ của MỘT B/L (docs/17): chỉ xóa ảnh lẻ khi gói đã kiểm đủ file và đúng sha256."""
+    bl_key = models.CharField(max_length=60, db_index=True, help_text='Số B/L (HBL, không có thì MBL, rồi booking)')
+    rel_path = models.CharField(max_length=500, help_text='Đường dẫn zip dưới thư mục media, vd Archive/2026/ABC123.zip')
+    size_bytes = models.BigIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True, default='')
+    file_count = models.PositiveIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['company', 'rel_path'], name='uniq_archive_company_path')]
+
+    def __str__(self):
+        return f'{self.bl_key} ({self.file_count} file)'
+
+
+class StoredFile(PublicIdModel, CompanyOwnedModel, TimeStampedModel, SoftDeleteModel):
+    """Một file vật lý trong kho (docs/17). Việc file thuộc chuyến/chặng nào do bản ghi gắn (TripDocument) giữ."""
+    class State(models.TextChoices):
+        LIVE = 'LIVE', 'Đang lưu trên đĩa'
+        ARCHIVED = 'ARCHIVED', 'Đã nén lưu trữ'
+
+    rel_path = models.CharField(max_length=500, db_index=True, help_text='Tính từ thư mục media, không có tiền tố /media/')
+    original_name = models.CharField(max_length=255, blank=True, default='')
+    mime = models.CharField(max_length=100, blank=True, default='')
+    size_bytes = models.BigIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True, default='')
+    uploaded_by_label = models.CharField(max_length=150, blank=True, default='')
+    storage_state = models.CharField(max_length=10, choices=State.choices, default=State.LIVE, db_index=True)
+    archive = models.ForeignKey(ArchiveBundle, null=True, blank=True, on_delete=models.PROTECT, related_name='files')
+    archive_member = models.CharField(max_length=500, blank=True, default='', help_text='Tên file bên trong zip')
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['company', 'rel_path'], name='uniq_storedfile_company_path')]
+
+    def __str__(self):
+        return self.rel_path
+
+    @property
+    def url(self):
+        return f'/media/{self.rel_path}'
+
+
+class DocumentSettings(CompanyOwnedModel, TimeStampedModel):
+    """Cài đặt phân hệ Quản lý Chứng từ, mỗi công ty một dòng."""
+    archive_enabled = models.BooleanField(default=False, help_text='Bật nén lưu trữ định kỳ')
+    archive_after_months = models.PositiveSmallIntegerField(default=6, help_text='Nén B/L đã đóng hồ sơ quá n tháng')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['company'], name='uniq_docsettings_company')]
+
+    @classmethod
+    def for_company(cls, company):
+        # Đọc không ghi CSDL: chưa có dòng thì trả bản mặc định chưa lưu (lưu khi người dùng bấm Lưu cài đặt)
+        return cls.objects.filter(company=company).first() or cls(company=company)
+
+
+def media_rel(path):
+    """'/media/a/b.jpg' -> 'a/b.jpg' (rỗng nếu không phải đường dẫn media)."""
+    p = str(path or '')
+    return p[len('/media/'):] if p.startswith('/media/') else ''
+
+
+def register_stored_file(company, file_path, *, label=''):
+    """Lấy hoặc tạo StoredFile cho một đường dẫn /media/...; điền dung lượng/mime nếu file có trên đĩa."""
+    rel = media_rel(file_path)
+    if not rel:
+        return None
+    obj = StoredFile.all_objects.filter(company=company, rel_path=rel).first()
+    if obj:
+        return obj
+    from django.conf import settings
+    size, digest = 0, ''
+    try:
+        full = os.path.join(str(settings.MEDIA_ROOT), rel)
+        if os.path.isfile(full):
+            size = os.path.getsize(full)
+            if size <= 32 * 1024 * 1024:   # băm ngay khi nhận file để sau này phát hiện file bị sửa/hỏng
+                import hashlib
+                h = hashlib.sha256()
+                with open(full, 'rb') as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b''):
+                        h.update(chunk)
+                digest = h.hexdigest()
+    except OSError:
+        pass
+    return StoredFile.objects.create(
+        company=company, rel_path=rel, original_name=os.path.basename(rel)[:255],
+        mime=(mimetypes.guess_type(rel)[0] or '')[:100], size_bytes=size, sha256=digest, uploaded_by_label=(label or '')[:150])
+
+
 class TripDocument(TimeStampedModel, SoftDeleteModel):
     """
     Quản lý chứng từ pháp lý số chụp từ hiện trường.
@@ -21,6 +118,9 @@ class TripDocument(TimeStampedModel, SoftDeleteModel):
     document_type = models.CharField(max_length=30, choices=DocumentType.choices, default=DocumentType.EIR_DROPOFF)
     title = models.CharField(max_length=255)
     file_path = models.CharField(max_length=500, blank=True)
+    # Kho file (docs/17): file vật lý; TripDocument giữ vai bản ghi gắn file vào chuyến/chặng + duyệt + OCR
+    stored_file = models.ForeignKey('documents.StoredFile', null=True, blank=True, on_delete=models.PROTECT, related_name='links')
+    reject_reason = models.CharField(max_length=255, blank=True, default='')
     # GSS: chứng từ theo chặng (tối đa 10 file / chặng / chuyến)
     workflow_stage = models.CharField(max_length=14, blank=True, default='', db_index=True,
                                       choices=[('PICKUP', 'Nhận cont/hàng'), ('DELIVERY', 'Giao hàng'), ('EMPTY_RETURN', 'Hạ rỗng')])
@@ -42,6 +142,15 @@ class TripDocument(TimeStampedModel, SoftDeleteModel):
 
     class Meta:
         ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        # Mọi nơi ghi file_path đều tự có StoredFile tương ứng (giữ nguyên hợp đồng cũ của các điểm ghi)
+        if self.file_path and self.stored_file_id is None:
+            trip = self.trip
+            self.stored_file = register_stored_file(getattr(trip, 'company', None), self.file_path, label=self.uploaded_by_label)
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = list(set(kwargs['update_fields']) | {'stored_file'})
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"[{self.get_document_type_display()}] {self.trip.trip_code} - {self.title}"
