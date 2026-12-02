@@ -30,13 +30,24 @@ def parse_company_member_ids(user, raw_ids):
     return ids, None
 
 
+COMPANY_ROOM_NAME = "Toàn Công ty"
+LEGACY_COMPANY_ROOM_NAMES = (
+    "Toàn thể Văn phòng Green Solutions Supply",
+    "Toàn thể Văn phòng Giải pháp Xanh",
+    "Toàn thể Văn phòng Triền Võ Logistics",
+)
+
+
 def ensure_default_system_rooms():
     """Đảm bảo các kênh phòng chat mặc định luôn tồn tại."""
     # 1. Kênh chung toàn văn phòng
     all_hands = ChatRoom.objects.filter(room_type=RoomType.COMPANY).first()
+    if all_hands and all_hands.name in LEGACY_COMPANY_ROOM_NAMES:
+        all_hands.name = COMPANY_ROOM_NAME
+        all_hands.save(update_fields=['name'])
     if not all_hands:
         ChatRoom.objects.create(
-            name="Toàn thể Văn phòng Green Solutions Supply",
+            name=COMPANY_ROOM_NAME,
             room_type=RoomType.COMPANY,
             description="Kênh thảo luận chung cho toàn thể cán bộ nhân viên văn phòng",
             last_message_at=timezone.now()

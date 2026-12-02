@@ -1186,3 +1186,12 @@ class ChatGroupLifecycleTests(CollaborationTestSuite):
         self.client.force_login(self.staff_dispatcher_user)
         res = self.client.patch(f'{self.ROOMS}{room.id}/', {'name': 'Hack'}, content_type='application/json')
         self.assertEqual(res.status_code, 403)
+
+
+class CompanyRoomNameTests(CollaborationTestSuite):
+    def test_company_room_generic_name_and_legacy_renamed(self):
+        self.client.force_login(self.dispatcher_user)
+        ChatRoom.objects.create(name='Toàn thể Văn phòng Green Solutions Supply', room_type=RoomType.COMPANY)
+        rooms = self.client.get('/api/collaboration/chat/rooms/').json()['data']
+        names = [r['name'] for r in rooms if r['room_type'] == RoomType.COMPANY]
+        self.assertEqual(names, ['Toàn Công ty'])
