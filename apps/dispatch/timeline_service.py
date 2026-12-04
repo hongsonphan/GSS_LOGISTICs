@@ -501,6 +501,51 @@ def get_derived_7_milestones(trip: DispatchTrip):
         'actual_dropoff_time': actual_dropoff,
     }
 
+# Mốc hiển thị cho khách theo 7 bước điều vận (gss_workflow): mốc k hoàn thành khi bước hiện tại >= chỉ số bước,
+# giờ hiển thị = dấu thời gian THẬT của bước đó. Chỉ số bước: READY 0 ... EMPTY_RETURNED 6.
+_MILESTONE_SPEC = {
+    'EXPORT': {3: (3, 'ARRIVED_AT_DELIVERY'), 4: (4, 'UNLOADED'), 5: (6, 'UNLOADED'), 6: (6, 'EMPTY_RETURNED')},
+    'DOMESTIC': {3: (1, 'ARRIVED_AT_PICKUP'), 4: (2, 'LOADED_ON_VEHICLE'), 5: (3, 'LOADED_ON_VEHICLE'), 6: (4, 'UNLOADED')},
+    'IMPORT': {3: (2, 'LOADED_ON_VEHICLE'), 4: (3, 'LOADED_ON_VEHICLE'), 5: (3, 'ARRIVED_AT_DELIVERY'), 6: (4, 'UNLOADED')},
+}
+
+
+def _milestone_state(trip, t_create):
+    """Trả {mốc: (is_done, is_active, time)} cho mốc 1-6 theo step_status của chuyến."""
+    from apps.dispatch.gss_workflow import STEPS, TIMESTAMP_FIELD
+    from apps.dispatch.models import ShipmentType
+    cancelled = trip.step_status == 'CANCELLED' or trip.status == TripStatus.CANCELLED
+    # Chuyến cũ chỉ có `status` 11 bước: lấy bước lớn hơn giữa step_status và status cũ (workflow luôn giữ hai trường đồng bộ).
+    legacy_idx = {
+        TripStatus.ACCEPTED: 1, TripStatus.CONTAINER_PICKED: 2, TripStatus.IN_TRANSIT: 2, TripStatus.AT_WAREHOUSE: 3,
+        TripStatus.UNLOADING: 3, TripStatus.DELIVERED: 4, TripStatus.RETURNING_EMPTY: 5, TripStatus.COMPLETED: 6,
+    }.get(trip.status, 0)
+    idx = max(STEPS.index(trip.step_status) if trip.step_status in STEPS else 0, legacy_idx)
+    if trip.shipment_type == ShipmentType.EXPORT:
+        spec = _MILESTONE_SPEC['EXPORT']
+    elif trip.shipment_type == ShipmentType.DOMESTIC:
+        spec = _MILESTONE_SPEC['DOMESTIC']
+    else:
+        spec = _MILESTONE_SPEC['IMPORT']
+
+    def _ts(step):
+        ts = getattr(trip, TIMESTAMP_FIELD[step], None)
+        return format_vietnam_time(ts, '%H:%M %d/%m') if ts else ''
+
+    done = {1: True, 2: (not cancelled) and (bool(trip.vehicle_id) or idx >= 1)}
+    time = {1: t_create, 2: t_create if done[2] else ''}
+    for k, (need, step) in spec.items():
+        done[k] = (not cancelled) and idx >= need
+        time[k] = _ts(step) if done[k] else ''
+    active = {k: False for k in range(1, 7)}
+    if not cancelled:
+        for k in range(2, 7):
+            if not done[k]:
+                active[k] = True
+                break
+    return {k: (done[k], active[k], time[k]) for k in range(1, 7)}
+
+
 def build_customer_milestones(trip: DispatchTrip):
     """
     Xây dựng tiến độ giao nhận lô hàng dành riêng cho Khách Hàng (Customer Tracking Portal).
@@ -515,7 +560,6 @@ def build_customer_milestones(trip: DispatchTrip):
       - Tuyệt đối không để lộ tác nghiệp nội bộ (hạ vỏ rỗng, hãng tàu, chi phí, lệnh điều xe, đối soát).
       - Tuân thủ máy trạng thái nghiêm ngặt: Mốc sau KHÔNG BAO GIỜ hoàn thành khi chuyến xe chưa đạt trạng thái đó.
     """
-    from apps.documents.models import DocumentType
     from apps.dispatch.models import ShipmentType
 
     wh_name = trip.delivery_warehouse or trip.warehouse_location or 'Kho khách hàng'
@@ -525,41 +569,17 @@ def build_customer_milestones(trip: DispatchTrip):
 
     date_str = trip.loading_date.strftime('%d/%m') if trip.loading_date else (format_vietnam_time(trip.created_at, '%d/%m') if trip.created_at else '')
     t_create = format_vietnam_time(trip.created_at, '%H:%M %d/%m') if trip.created_at else f"08:00 {date_str}"
-    t_gate_in = format_vietnam_time(trip.actual_gate_in_at, '%H:%M %d/%m') if trip.actual_gate_in_at else (trip.actual_gate_in_time or '')
-    t_gate_out = format_vietnam_time(trip.actual_gate_out_at, '%H:%M %d/%m') if trip.actual_gate_out_at else (trip.actual_gate_out_time or '')
 
-    # Lấy map thời gian từ các mốc timeline nếu có
-    t_map = {item.step_number: item.time_display for item in trip.timeline_items.all()}
-
-    # Kiểm tra chứng từ POD
-    pod_doc = trip.documents.filter(is_deleted=False, document_type=DocumentType.POD).order_by('-created_at').first()
-    t_pod = format_vietnam_time(pod_doc.created_at, '%H:%M %d/%m') if (pod_doc and pod_doc.created_at) else t_gate_out
+    ms = _milestone_state(trip, t_create)
 
     # TH1: HÀNG XUẤT (EXPORT) - Xe cấp cont rỗng đến kho khách đóng hàng rồi chở hạ cảng/bãi
     if trip.shipment_type == ShipmentType.EXPORT:
-        m1_done = True
-        m1_active = False
-        m1_time = t_create
-
-        m2_done = (trip.status != TripStatus.DRAFT) and bool(trip.vehicle)
-        m2_active = (trip.status == TripStatus.DRAFT)
-        m2_time = (t_map.get(2) or t_create) if m2_done else ''
-
-        m3_done = trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m3_active = trip.status in [TripStatus.DISPATCHED, TripStatus.ACCEPTED, TripStatus.CONTAINER_PICKED, TripStatus.IN_TRANSIT]
-        m3_time = (t_gate_in or t_map.get(5) or t_map.get(6) or '') if m3_done else ''
-
-        m4_done = trip.status in [TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m4_active = trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING]
-        m4_time = (t_map.get(7) or t_gate_out or '') if m4_done else ''
-
-        m5_done = trip.status in [TripStatus.DELIVERED, TripStatus.COMPLETED]
-        m5_active = trip.status == TripStatus.RETURNING_EMPTY
-        m5_time = (t_map.get(9) or '') if m5_done else ''
-
-        m6_done = trip.status in [TripStatus.DELIVERED, TripStatus.COMPLETED]
-        m6_active = (trip.status == TripStatus.RETURNING_EMPTY) and not m6_done
-        m6_time = (trip.actual_dropoff_time or t_map.get(9) or t_pod or '') if m6_done else ''
+        m1_done, m1_active, m1_time = ms[1]
+        m2_done, m2_active, m2_time = ms[2]
+        m3_done, m3_active, m3_time = ms[3]
+        m4_done, m4_active, m4_time = ms[4]
+        m5_done, m5_active, m5_time = ms[5]
+        m6_done, m6_active, m6_time = ms[6]
 
         milestones = [
             {
@@ -614,29 +634,12 @@ def build_customer_milestones(trip: DispatchTrip):
 
     # TH2: HÀNG NỘI ĐỊA / CHUYỂN KHO (DOMESTIC)
     elif trip.shipment_type == ShipmentType.DOMESTIC:
-        m1_done = True
-        m1_active = False
-        m1_time = t_create
-
-        m2_done = (trip.status != TripStatus.DRAFT) and bool(trip.vehicle)
-        m2_active = (trip.status == TripStatus.DRAFT)
-        m2_time = (t_map.get(2) or t_create) if m2_done else ''
-
-        m3_done = trip.status in [TripStatus.CONTAINER_PICKED, TripStatus.IN_TRANSIT, TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m3_active = trip.status in [TripStatus.DISPATCHED, TripStatus.ACCEPTED]
-        m3_time = (t_map.get(3) or t_map.get(4) or '') if m3_done else ''
-
-        m4_done = trip.status in [TripStatus.IN_TRANSIT, TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m4_active = trip.status == TripStatus.CONTAINER_PICKED
-        m4_time = (t_map.get(4) or '') if m4_done else ''
-
-        m5_done = trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m5_active = trip.status == TripStatus.IN_TRANSIT
-        m5_time = (t_gate_in or t_map.get(5) or '') if m5_done else ''
-
-        m6_done = trip.status in [TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m6_active = (trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING]) and not m6_done
-        m6_time = (t_gate_out or t_map.get(8) or t_pod or '') if m6_done else ''
+        m1_done, m1_active, m1_time = ms[1]
+        m2_done, m2_active, m2_time = ms[2]
+        m3_done, m3_active, m3_time = ms[3]
+        m4_done, m4_active, m4_time = ms[4]
+        m5_done, m5_active, m5_time = ms[5]
+        m6_done, m6_active, m6_time = ms[6]
 
         milestones = [
             {
@@ -691,29 +694,12 @@ def build_customer_milestones(trip: DispatchTrip):
 
     # TH3: HÀNG NHẬP (IMPORT) - Khách hàng nhận hàng từ Cảng/ICD về Kho
     else:
-        m1_done = True
-        m1_active = False
-        m1_time = t_create
-
-        m2_done = (trip.status != TripStatus.DRAFT) and bool(trip.vehicle)
-        m2_active = (trip.status == TripStatus.DRAFT)
-        m2_time = (t_map.get(2) or t_create) if m2_done else ''
-
-        m3_done = trip.status in [TripStatus.CONTAINER_PICKED, TripStatus.IN_TRANSIT, TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m3_active = trip.status in [TripStatus.DISPATCHED, TripStatus.ACCEPTED]
-        m3_time = (t_map.get(4) or (format_vietnam_time(trip.actual_start_time, '%H:%M %d/%m') if trip.actual_start_time else '')) if m3_done else ''
-
-        m4_done = trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m4_active = trip.status in [TripStatus.CONTAINER_PICKED, TripStatus.IN_TRANSIT]
-        m4_time = (t_map.get(5) or '') if m4_done else ''
-
-        m5_done = trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING, TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m5_active = (trip.status == TripStatus.IN_TRANSIT)
-        m5_time = (t_gate_in or t_map.get(5) or t_map.get(6) or '') if m5_done else ''
-
-        m6_done = trip.status in [TripStatus.DELIVERED, TripStatus.RETURNING_EMPTY, TripStatus.COMPLETED]
-        m6_active = (trip.status in [TripStatus.AT_WAREHOUSE, TripStatus.UNLOADING]) and not m6_done
-        m6_time = (t_gate_out or t_map.get(8) or t_pod or '') if m6_done else ''
+        m1_done, m1_active, m1_time = ms[1]
+        m2_done, m2_active, m2_time = ms[2]
+        m3_done, m3_active, m3_time = ms[3]
+        m4_done, m4_active, m4_time = ms[4]
+        m5_done, m5_active, m5_time = ms[5]
+        m6_done, m6_active, m6_time = ms[6]
 
         milestones = [
             {
@@ -765,25 +751,6 @@ def build_customer_milestones(trip: DispatchTrip):
                 'time': m6_time
             }
         ]
-
-    # Khi chuyến xe đã hoàn tất (COMPLETED), đảm bảo 100% mốc đều là done và không active
-    if trip.status == TripStatus.COMPLETED:
-        for m in milestones:
-            m['is_done'] = True
-            m['is_active'] = False
-            if not m['time']:
-                m['time'] = t_create
-    elif trip.status == TripStatus.CANCELLED:
-        for m in milestones:
-            if m['step'] > 1:
-                m['is_done'] = False
-                m['is_active'] = False
-                m['time'] = ''
-
-    # Kiểm tra bảo toàn dữ liệu: Mốc chưa hoàn thành và không active thì tuyệt đối không được có timestamp
-    for m in milestones:
-        if not m['is_done'] and not m['is_active']:
-            m['time'] = ''
 
     return milestones
 

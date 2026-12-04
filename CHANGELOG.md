@@ -5,6 +5,11 @@ Tất cả các thay đổi đáng chú ý của dự án GSS TMS sẽ được 
 
 ## [Chưa phát hành]
 
+### Fixed
+- **Trang tra cứu của khách:** các mốc 3-6 nay lấy trạng thái hoàn thành/đang diễn ra theo `step_status` (7 bước) thay vì `TripStatus` cũ, giờ hiển thị là dấu thời gian thật của bước (trước đây hiện chuỗi mô tả như "Hẹn: 08:00", "Đang kéo về bãi 04/12"; mốc chưa tới để trống); chuyến hủy chỉ giữ mốc "Tiếp nhận đơn". Nhãn "Có chữ ký xác nhận" chỉ hiện khi có chứng từ POD. Test mới `apps/dispatch/test_tracking_milestones.py`.
+- **Cổng nhà xe:** liên kết sai/hết hạn hiện "Liên kết không dùng được" thay vì "Đang kết nối...".
+- **Lệnh điều độ:** nhãn tiêu đề "Đã phân bổ (n/m cont)" đổi thành "Đã phát lệnh đủ (n/m cont)" vì số đếm là cont/chuyến đã phát lệnh (chuyến tạo thủ công cũng tính, không có phân bổ nhà xe).
+
 ### Added
 - **Gửi Kho theo dõi chỉ sau khi Vendor chốt; Excel mẫu thêm danh mục Vendor & Tài xế; cột Tài xế chỉ là tên:** nút "Gửi Kho Theo Dõi (n)" ở màn Booking chỉ hiện khi có cont "Đã lập VC" (có chuyến, đầu kéo và tài xế do Vendor nhập; xe/tài gán tạm chưa tính, API trả `vc_confirmed`); bảng gửi Kho (xem trước, Excel, Zalo) chỉ gồm cont đã chốt, thêm nút "In / Lưu PDF" (`warehouse-dispatch-export/?as=print`, khổ A4 ngang, in ra PDF bằng hộp thoại in; gửi email cấu hình sau) và sửa lỗi xem trước không nạp dữ liệu. Sheet `DanhMuc` của Excel mẫu có thêm danh mục Vendor (tên + mã) và Tài xế (chỉ tên, kèm Vendor quản lý), cột Tên Tài Xế có ô chọn sẵn. Tên tài xế tự bỏ số điện thoại ghi kèm khi nhập Excel/dán/sửa dòng (`clean_driver_name`), ô nhập đổi thành "Tên tài xế".
 - **Loại Cont theo danh mục Quy cách Cont, dòng giá có tiêu đề cột, Excel mẫu đủ cột:** mọi ô Loại Cont (lưới cont, sửa dòng, dòng giá Booking) lấy đủ danh mục `ContainerType` (trước đây lưới ghi cứng 6 loại, sai mã 45HC thay vì 45HQ); khối giá có tiêu đề `Loại Cont | Đơn giá (VNĐ) | Ghi chú giá`; Excel mẫu (`/api/gss/containers/sample-excel/`, nay yêu cầu đăng nhập) thêm cột Hạn DEM, Hạn DET, Hóa Đơn Cho, Ghi Chú Tài Xế, sheet `DanhMuc` kèm mã + ô chọn sẵn Loại cont / Nơi giao / Nơi trả rỗng; nhập cont khớp Nơi giao / Nơi trả rỗng với danh mục Địa điểm theo mã hoặc tên (không phân biệt hoa thường, dấu) rồi chuẩn hóa về đúng tên hệ thống, không khớp thì cảnh báo.

@@ -11857,7 +11857,7 @@ async function onDispatchOrderBookingChanged(bookingId) {
 
     if (headerBadge) {
         if (dispatchedConts >= totalConts) {
-            headerBadge.innerText = `Đã phân bổ (${dispatchedConts}/${totalConts} cont)`;
+            headerBadge.innerText = `Đã phát lệnh đủ (${dispatchedConts}/${totalConts} cont)`;
             headerBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold font-heading bg-emerald-100 text-emerald-800 border border-emerald-300';
         } else if (dispatchedConts > 0) {
             headerBadge.innerText = `Đang điều phối (${dispatchedConts}/${totalConts} cont)`;
