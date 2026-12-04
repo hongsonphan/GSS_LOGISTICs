@@ -13,6 +13,7 @@ docker compose -p gss_logistics exec web python manage.py seed_gss_demo --create
 
 - Mở `http://127.0.0.1:8086/` (khung duy nhất, các màn GSS nằm trong sidebar). Camera quét QR cần `localhost`/`127.0.0.1` hoặc HTTPS.
 - Web tự `migrate` khi khởi động. Dừng: `docker compose -p gss_logistics down` (thêm `-v` sẽ XÓA dữ liệu).
+- Dữ liệu thử đầy đủ 10 ngày (mọi phân hệ): `docker compose -p gss_logistics exec web python manage.py seed_gss_10days`; mật khẩu 12 tài khoản `demo_*` đọc bằng `docker compose -p gss_logistics exec web cat gss_local_credentials.txt`.
 - `seed_gss_demo` chỉ chạy khi `DEBUG=True`; chạy lại không nhân đôi dữ liệu. Mật khẩu `gss_admin` sinh ngẫu nhiên, đọc bằng `docker compose -p gss_logistics exec web cat gss_local_credentials.txt`.
 - Chạy test trên Postgres của stack: `DB_HOST=127.0.0.1 DB_PORT=5436 DB_NAME=gss_logistics_db DB_USER=gss_logistics_user DB_PASSWORD=... python manage.py test core apps`.
 
