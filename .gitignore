@@ -53,3 +53,9 @@ gss_deploy.*
 *.pem
 id_ed25519*
 id_rsa*
+
+
+# Lenh seed (du lieu thu) chi o may local, khong dua len GitHub/VPS
+apps/*/management/commands/seed_*.py
+apps/*/test_seed*.py
+!apps/dispatch/management/commands/seed_gss_demo.py

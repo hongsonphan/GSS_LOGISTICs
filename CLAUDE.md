@@ -66,6 +66,7 @@ docker compose -p gss_logistics -f docker-compose.yml -f docker-compose.local.ym
 - Web: http://127.0.0.1:8086 · Postgres: 127.0.0.1:5436 · container `gss_logistics_web|postgres|redis`.
 - Web tự `migrate` khi khởi động. Dừng: `docker compose -p gss_logistics down` (thêm `-v` sẽ XOÁ dữ liệu CSDL).
 - Dữ liệu minh hoạ + tài khoản quản trị local (chỉ `DEBUG=True`): `docker compose -p gss_logistics exec web python manage.py seed_gss_demo --create-admin`
+- **Quy tắc lệnh seed (dữ liệu thử): chỉ sống ở máy local, KHÔNG đẩy lên GitHub và VPS.** Mọi lệnh `seed_*` mới (và test của nó, `test_seed*.py`) đặt ở `apps/*/management/commands/seed_*.py` hoặc `apps/*/test_seed*.py`; `.gitignore` đã chặn các mẫu này, không dùng `git add -f`. Chỉ cập nhật mã chạy thật và migration model mới lên GitHub/VPS. Dữ liệu tham chiếu hệ thống bắt buộc (vd. loại cont ISO) đi bằng migration dữ liệu, không bằng lệnh seed. Ngoại lệ tồn tại sẵn: `seed_gss_demo` còn được `test_gss.py` dùng nên vẫn nằm trong repo cho đến khi test tách khỏi nó.
   (mật khẩu ghi vào `gss_local_credentials.txt` trong container) – xem `docs/11-runbook.md`.
 - **Chỉ có MỘT cách chạy GSS: stack Docker ở trên.** Không dùng SQLite, không chạy `runserver` cổng khác với CSDL riêng.
 
