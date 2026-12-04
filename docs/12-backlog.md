@@ -36,6 +36,13 @@
 | 34 | **Dữ liệu danh mục:** hai nhà xe cùng tên ngắn "THÀNH ĐẠT" (3PL005 NHÀ XE THÀNH ĐẠT, 3PL003 VẬN TẢI THÀNH ĐẠT). UI đã kèm mã ở các ô chọn nhưng nên đổi tên ngắn cho khác nhau và chặn trùng tên ngắn trong cùng loại đối tác (cần người dùng chốt) | `apps/master_data` (Party), màn Danh mục nhà xe | người dùng chốt, rồi backend | Nhẹ |
 | 35 | **Chứng từ, còn mở:** (a) đặt cron `archive_stored_files --apply` hằng tuần trên VPS (runbook mục 9) sau khi người dùng chốt; (b) cont đổi vỏ ở bước Hạ rỗng: ảnh EIR dùng số cont nào để đặt tên? (c) báo tài xế khi chứng từ bị từ chối (Zalo/QR); (d) chốt thời hạn lưu theo quy định kế toán/pháp lý; (e) an ninh: nhật ký truy cập file, quét mã độc (ClamAV), link chia sẻ có chữ ký, mã hóa lúc nghỉ, sao lưu ngoài máy chủ, WORM (docs/17 mục 6c); (f) kiểm B/L nhiều cont nặng khi nén (thời gian, RAM); (g) chạy `qa.py audit` mục giao diện cho tab Chứng từ và Visual Gate 1920px; (h) VPS chưa nhận phân hệ này: sau khi commit/push và CI xanh, `Deploy VPS` sẽ tự chạy migration 0003/0004, rồi chạy `fill_stored_files` và `rename_stored_files` (chạy thử trước) | `apps/documents`, `docs/17-file-management.md` | người dùng chốt, rồi backend/ui-ux | Vừa |
 
+### Còn lại từ tệp đính kèm chat/công việc (04/12/2026)
+- Tên tệp bước ≥ 10 dài thêm một chữ số (`.1001`); nếu cần cố định độ rộng thì đổi sang dấu phân cách bước.
+- Xem trước Word/Excel cần chuyển đổi phía máy chủ (chưa làm; hiện chỉ ảnh, PDF, txt/csv).
+- `expires_at` 30 ngày của tệp chat chưa có lệnh dọn (không xóa cứng; nếu làm thì chuyển kho lạnh theo `docs/17`).
+- Tệp cũ lưu trước 04/12 vẫn tên gốc ở `chat_attachments/`, `office_tasks/` (chưa có lệnh đổi tên hàng loạt).
+- Tin nhắn đang mở ở máy người khác chưa tự cập nhật "Tệp đã bị gỡ" khi đang polling (hiện sau khi mở lại phòng).
+
 ## 3. Nhật ký phiên
 
 - **01/12/2026 (Quản lý Chứng từ)** – Xong GĐ1–GĐ5 của `docs/17-file-management.md` (kho file, tab Chứng từ, tên chuẩn, đổi tên file cũ, nén theo B/L, tài liệu). Chưa commit/push/deploy; việc còn mở ở mục 35.
@@ -222,3 +229,17 @@ Xong: H1 (KPI hồ sơ, người phụ thuộc), H2 (hợp đồng + phụ lục
 | N6 | **Chưa kiểm thủ công trên trình duyệt** (stack 8086 chưa build lại / chưa migrate vì cần anh cho phép); mới có test tự động + test render trang | Cần cho phép dựng lại stack 8086 | Vừa |
 | N7 | Ứng viên chưa có file CV; số ngày phép chưa tự cộng dồn sang năm sau | | Nhẹ |
 | N8 | Chấm công xoá ô là xoá cứng dòng `DailyAttendance` (có nhật ký kiểm toán, khoá khi đã chốt lương) | Nếu cần giữ vết tuyệt đối thì đổi sang xoá mềm | Nhẹ |
+
+## 12. Kho tài liệu thống nhất – các đợt sau (04/12/2026, thiết kế ở `docs/17` mục 6e)
+
+Đợt 1 xong (bảng `Document*`, đường dẫn chuẩn, ACL theo kho, nhật ký truy cập, đính kèm công việc/chat).
+
+| # | Việc còn lại | Đợt | Mức |
+|---|---|---|---|
+| K1 | Nén tổng quát theo `archive_unit` (B/L, tháng, chủ thể, năm); công việc gắn chuyến vào gói B/L; chat nén theo tháng; bỏ hạn chat 30 ngày | 2 | Nặng |
+| K2 | Di chuyển file cũ về kho chuẩn (mở rộng `rename_stored_files`): `booking_files`, `customs_docs`, `receipts`, `gss_delivery_notes`, `depot`, `gss_docs/orig`, `office_tasks`, `chat_attachments`, `company_news`, `personnel`; đăng ký `Document` cho `TripDocument` cũ | 2 | Nặng |
+| K3 | Vá ACL các thư mục còn `return True` trong `core/media_views.py` (đợt 2 khi đã di chuyển) | 2 | Nặng |
+| K4 | Hồ sơ nhân sự (CCCD, GPLX, HĐLĐ) nhãn C3 và giấy tờ xe có cảnh báo hết hạn; khóa quyền module mới trong `core/access.py` | 3 | Vừa |
+| K5 | Thông báo, quyết định, chính sách nội bộ (CORP), phiên bản `supersedes` | 4 | Vừa |
+| K6 | Mã hóa tệp C3 (khóa ngoài kho), giao diện xem `DocumentAccessLog`, WORM, `verify_stored_files` định kỳ, offsite đã thử khôi phục | 5 | Nặng |
+| K7 | Kế toán/pháp chế xác nhận thời hạn lưu mặc định; chốt ai xem C3 ngoài HR và Giám đốc | – | Nhẹ |

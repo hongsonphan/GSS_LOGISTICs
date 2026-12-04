@@ -16,6 +16,33 @@ class DocumentType(models.TextChoices):
     BOOKING_NOTE = 'BOOKING_NOTE', 'File Booking / Lệnh cấp rỗng'
 
 
+class Classification(models.TextChoices):
+    """Nhãn phân loại bảo mật (ISO 27001 A.5.12-13): quyết định quyền xem, nhật ký, mã hóa, nén, chia sẻ (docs/17 §6e)."""
+    C0 = 'C0', 'Nội bộ chung'
+    C1 = 'C1', 'Vận hành'
+    C2 = 'C2', 'Hạn chế'
+    C3 = 'C3', 'Mật'
+
+
+class Zone(models.TextChoices):
+    """Phân vùng thư mục dưới gốc <MÃ>/ của công ty."""
+    OPS = 'OPS', 'Vận hành (theo tháng/B/L/cont)'
+    FIN = 'FIN', 'Tài chính (theo tháng)'
+    HR = 'HR', 'Nhân sự (theo nhân viên)'
+    FLEET = 'FLEET', 'Phương tiện (theo xe)'
+    CORP = 'CORP', 'Văn bản công ty (theo năm)'
+    COLLAB = 'COLLAB', 'Công việc và chat (theo tháng)'
+    PUBLIC = 'PUBLIC', 'Tài nguyên dùng chung'
+
+
+class ArchiveUnit(models.TextChoices):
+    BL = 'BL', 'Theo B/L'
+    MONTH = 'MONTH', 'Theo tháng'
+    OWNER = 'OWNER', 'Theo chủ thể (nhân viên, xe)'
+    YEAR = 'YEAR', 'Theo năm'
+    NONE = 'NONE', 'Không nén'
+
+
 class ArchiveBundle(CompanyOwnedModel, TimeStampedModel):
     """Gói zip lưu trữ của MỘT B/L (docs/17): chỉ xóa ảnh lẻ khi gói đã kiểm đủ file và đúng sha256."""
     bl_key = models.CharField(max_length=60, db_index=True, help_text='Số B/L (HBL, không có thì MBL, rồi booking)')
@@ -24,6 +51,10 @@ class ArchiveBundle(CompanyOwnedModel, TimeStampedModel):
     sha256 = models.CharField(max_length=64, blank=True, default='')
     file_count = models.PositiveIntegerField(default=0)
     verified_at = models.DateTimeField(null=True, blank=True)
+    kind = models.CharField(max_length=8, choices=ArchiveUnit.choices, default=ArchiveUnit.BL)
+    zone = models.CharField(max_length=8, blank=True, default='')
+    period = models.CharField(max_length=20, blank=True, default='', help_text='Kỳ của gói (2026_12, 2026, mã nhân viên...)')
+    encrypted = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-created_at']
@@ -48,6 +79,7 @@ class StoredFile(PublicIdModel, CompanyOwnedModel, TimeStampedModel, SoftDeleteM
     storage_state = models.CharField(max_length=10, choices=State.choices, default=State.LIVE, db_index=True)
     archive = models.ForeignKey(ArchiveBundle, null=True, blank=True, on_delete=models.PROTECT, related_name='files')
     archive_member = models.CharField(max_length=500, blank=True, default='', help_text='Tên file bên trong zip')
+    classification = models.CharField(max_length=2, choices=Classification.choices, default=Classification.C1, db_index=True)
 
     class Meta:
         ordering = ['-created_at']
@@ -107,6 +139,97 @@ def register_stored_file(company, file_path, *, label=''):
     return StoredFile.objects.create(
         company=company, rel_path=rel, original_name=os.path.basename(rel)[:255],
         mime=(mimetypes.guess_type(rel)[0] or '')[:100], size_bytes=size, sha256=digest, uploaded_by_label=(label or '')[:150])
+
+
+class DocumentCategory(CompanyOwnedModel, TimeStampedModel):
+    """Loại tài liệu: quyết định vùng thư mục, nhãn bảo mật mặc định, quyền xem, thời hạn lưu và đơn vị nén (docs/17 §6e)."""
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=120)
+    zone = models.CharField(max_length=8, choices=Zone.choices)
+    default_classification = models.CharField(max_length=2, choices=Classification.choices, default=Classification.C1)
+    permission_module = models.CharField(max_length=40, blank=True, default='', help_text='Khóa quyền module phải có (xem) để mở file; rỗng = theo thực thể gắn')
+    retention_years = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Số năm lưu; rỗng = vĩnh viễn. Hết hạn chỉ chuyển kho lạnh, không xóa cứng')
+    archive_unit = models.CharField(max_length=8, choices=ArchiveUnit.choices, default=ArchiveUnit.NONE)
+    max_files = models.PositiveSmallIntegerField(default=10)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['zone', 'code']
+        constraints = [models.UniqueConstraint(fields=['company', 'code'], name='uniq_doccategory_company_code')]
+
+    def __str__(self):
+        return f'{self.code} - {self.name}'
+
+
+class Document(PublicIdModel, CompanyOwnedModel, TimeStampedModel, SoftDeleteModel):
+    """Một hồ sơ logic: nhãn bảo mật, thời hạn lưu, hiệu lực, phiên bản. File vật lý ở StoredFile; gắn nghiệp vụ ở DocumentLink."""
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Nháp'
+        ACTIVE = 'ACTIVE', 'Hiệu lực'
+        SUPERSEDED = 'SUPERSEDED', 'Đã thay thế'
+        ARCHIVED = 'ARCHIVED', 'Đã lưu trữ'
+
+    category = models.ForeignKey(DocumentCategory, on_delete=models.PROTECT, related_name='documents')
+    classification = models.CharField(max_length=2, choices=Classification.choices, default=Classification.C1, db_index=True)
+    title = models.CharField(max_length=255, blank=True, default='')
+    doc_no = models.CharField(max_length=60, blank=True, default='', help_text='Số văn bản/quyết định/hợp đồng')
+    doc_date = models.DateField(null=True, blank=True)
+    effective_from = models.DateField(null=True, blank=True)
+    effective_to = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True, db_index=True, help_text='Ngày hết hạn (đăng kiểm, bảo hiểm...) để cảnh báo')
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    supersedes = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='superseded_by')
+    stored_file = models.ForeignKey(StoredFile, on_delete=models.PROTECT, related_name='documents')
+    retention_until = models.DateField(null=True, blank=True, help_text='Hết hạn lưu: chỉ chuyển kho lạnh, không xóa cứng')
+    legal_hold = models.BooleanField(default=False, help_text='Giữ pháp lý: chặn mọi dọn dẹp/nén xóa')
+    uploaded_by = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    deleted_by = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title or self.stored_file.rel_path
+
+
+class DocumentLink(CompanyOwnedModel, TimeStampedModel):
+    """Gắn tài liệu vào thực thể nghiệp vụ (tham chiếu mềm như Notification.target_type/target_id); một tài liệu gắn được nhiều nơi."""
+    class Entity(models.TextChoices):
+        TRIP = 'TRIP', 'Chuyến xe'
+        BOOKING = 'BOOKING', 'Booking / B/L'
+        TASK = 'TASK', 'Công việc'
+        CHAT_ROOM = 'CHAT_ROOM', 'Phòng chat'
+        EMPLOYEE = 'EMPLOYEE', 'Nhân viên'
+        VEHICLE = 'VEHICLE', 'Xe'
+        TRAILER = 'TRAILER', 'Rơ-moóc'
+        SUBCONTRACTOR = 'SUBCONTRACTOR', 'Nhà xe'
+        CUSTOMER = 'CUSTOMER', 'Khách hàng'
+        LABOR_CONTRACT = 'LABOR_CONTRACT', 'Hợp đồng lao động'
+        POST = 'POST', 'Tin / thông báo'
+
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='links')
+    entity_type = models.CharField(max_length=20, choices=Entity.choices)
+    entity_id = models.BigIntegerField()
+    role = models.CharField(max_length=10, default='PRIMARY', help_text='PRIMARY hoặc REFERENCE')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['document', 'entity_type', 'entity_id'], name='uniq_doclink_doc_entity')]
+        indexes = [models.Index(fields=['company', 'entity_type', 'entity_id'], name='doclink_entity_idx')]
+
+
+class DocumentAccessLog(CompanyOwnedModel):
+    """Nhật ký ai mở/tải tài liệu: chỉ thêm, không sửa (C2, C3 luôn ghi; C1 khi tải)."""
+    stored_file = models.ForeignKey(StoredFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    document = models.ForeignKey(Document, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    user = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    user_label = models.CharField(max_length=150, blank=True, default='')
+    action = models.CharField(max_length=10, default='VIEW', help_text='VIEW, DOWNLOAD, ZIP, SHARE')
+    classification = models.CharField(max_length=2, choices=Classification.choices, default=Classification.C1)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
 
 
 class TripDocument(TimeStampedModel, SoftDeleteModel):

@@ -307,6 +307,14 @@ class TaskAttachment(TimeStampedModel, SoftDeleteModel):
         null=True,
         blank=True
     )
+    checklist = models.ForeignKey(
+        'collaboration.TaskChecklist', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='attachments', verbose_name="Gắn vào mục kiểm tra"
+    )
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name="Người gỡ tệp"
+    )
 
     class Meta:
         verbose_name = "Đính kèm Task"

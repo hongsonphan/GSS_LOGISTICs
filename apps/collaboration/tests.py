@@ -1195,3 +1195,292 @@ class CompanyRoomNameTests(CollaborationTestSuite):
         rooms = self.client.get('/api/collaboration/chat/rooms/').json()['data']
         names = [r['name'] for r in rooms if r['room_type'] == RoomType.COMPANY]
         self.assertEqual(names, ['Toàn Công ty'])
+
+
+import os
+import shutil
+import tempfile
+from datetime import timedelta
+from types import SimpleNamespace
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
+from django.conf import settings
+from apps.collaboration.models import ChatAttachment, TaskAttachment
+
+class AttachmentNamingAndDeleteTests(CollaborationTestSuite):
+    """Tên chuẩn, xóa mềm theo quyền và kiểm quyền đọc file cho tệp đính kèm của công việc và chat."""
+
+    ROOMS = '/api/collaboration/chat/rooms/'
+
+    def setUp(self):
+        super().setUp()
+        media = tempfile.mkdtemp(prefix='gss_collab_media_')  # mỗi test một thư mục media để số thứ tự tên file độc lập
+        override = override_settings(MEDIA_ROOT=media)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+
+    def _png(self, name='anh.png'):
+        return SimpleUploadedFile(name, b'\x89PNG\r\n\x1a\n' + b'0' * 20, content_type='image/png')
+
+    def _task(self):
+        self.client.force_login(self.dispatcher_user)
+        res = self.client.post('/api/collaboration/tasks/', {
+            'title': 'Việc có tệp', 'department': Department.DISPATCH,
+            'assignee_id': self.staff_dispatcher_user.id, 'followers_ids': [self.accountant_user.id],
+        }, content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        return OfficeTask.objects.get(id=res.json()['data']['id'])
+
+    def _upload(self, task, **extra):
+        return self.client.post(f'/api/collaboration/tasks/{task.id}/attachments/', {'files': self._png(), **extra})
+
+    # ---- Tên chuẩn: {MÃ_TASK}.{BƯỚC}{NN}[{MÃ_CHUYẾN}].ext
+    def test_task_attachment_without_step_uses_step_zero(self):
+        task = self._task()
+        res = self._upload(task)
+        self.assertEqual(res.status_code, 201, res.content)
+        code = task.code.upper()
+        self.assertEqual(res.json()['data'][0]['file_name'], f'{code}.001.png')
+        self.assertEqual(self._upload(task).json()['data'][0]['file_name'], f'{code}.002.png')
+        self.assertEqual(res.json()['data'][0]['original_name'], 'anh.png')
+        self.assertIn('/COLLAB/', TaskAttachment.objects.first().file.name)
+        from apps.documents.models import StoredFile
+        sf = StoredFile.objects.get(rel_path=TaskAttachment.objects.first().file.name)
+        self.assertEqual(sf.company_id, task.company_id)
+        self.assertGreater(sf.size_bytes, 0)
+        self.assertTrue(sf.sha256)
+        from apps.documents.models import Document, DocumentLink
+        doc = Document.objects.get(stored_file=sf)
+        self.assertEqual((doc.category.code, doc.classification, sf.classification), ('TASK_ATTACH', 'C1', 'C1'))
+        self.assertEqual(doc.retention_until.year, timezone.localdate().year + doc.category.retention_years)
+        self.assertTrue(DocumentLink.objects.filter(document=doc, entity_type='TASK', entity_id=task.id, company=task.company).exists())
+
+    def test_task_attachment_with_step_and_image_number(self):
+        task = self._task()
+        step1 = TaskChecklist.objects.create(task=task, title='Bước 1', order=0)
+        second = TaskChecklist.objects.create(task=task, title='Bước 2', order=1)
+        code = task.code.upper()
+        first = self._upload(task, checklist_id=second.id)
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(first.json()['data'][0]['file_name'], f'{code}.201.png')  # bước 2, ảnh 01
+        self.assertEqual(self._upload(task, checklist_id=second.id).json()['data'][0]['file_name'], f'{code}.202.png')
+        self.assertEqual(first.json()['data'][0]['checklist'], second.id)
+        self.assertEqual(first.json()['data'][0]['checklist_stt'], 2)
+        # Bước khác đếm lại từ ảnh 01; tệp chung vẫn ở bước 0
+        self.assertEqual(self._upload(task, checklist_id=step1.id).json()['data'][0]['file_name'], f'{code}.101.png')
+        self.assertEqual(self._upload(task).json()['data'][0]['file_name'], f'{code}.001.png')
+
+    def test_step_ten_does_not_clash_with_step_one(self):
+        task = self._task()
+        items = [TaskChecklist.objects.create(task=task, title=f'B{i}', order=i) for i in range(10)]
+        code = task.code.upper()
+        self.assertEqual(self._upload(task, checklist_id=items[0].id).json()['data'][0]['file_name'], f'{code}.101.png')
+        self.assertEqual(self._upload(task, checklist_id=items[9].id).json()['data'][0]['file_name'], f'{code}.1001.png')
+        self.assertEqual(self._upload(task, checklist_id=items[0].id).json()['data'][0]['file_name'], f'{code}.102.png')
+
+    def test_removed_file_number_not_reused(self):
+        task = self._task()
+        att_id = self._upload(task).json()['data'][0]['id']
+        self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/')
+        self.assertEqual(self._upload(task).json()['data'][0]['file_name'], f'{task.code.upper()}.002.png')
+
+    def test_limit_ten_files_per_step_removed_not_counted(self):
+        task = self._task()
+        step = TaskChecklist.objects.create(task=task, title='B1', order=0)
+        ids = [self._upload(task, checklist_id=step.id).json()['data'][0]['id'] for _ in range(10)]
+        res = self._upload(task, checklist_id=step.id)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('tối đa 10', res.json()['message'])
+        self.assertEqual(self._upload(task).status_code, 201)  # bước khác (tệp chung) vẫn tải được
+        self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{ids[0]}/')
+        again = self._upload(task, checklist_id=step.id)
+        self.assertEqual(again.status_code, 201)  # gỡ 1 thì tải thêm được 1
+        self.assertEqual(again.json()['data'][0]['file_name'], f'{task.code.upper()}.111.png')  # số 01 đã dùng không tái sử dụng
+
+    def test_checklist_of_other_task_rejected(self):
+        task = self._task()
+        other = self._task()
+        foreign = TaskChecklist.objects.create(task=other, title='Khác', order=0)
+        self.assertEqual(self._upload(task, checklist_id=foreign.id).status_code, 400)
+        self.assertEqual(self._upload(task, checklist_id='abc').status_code, 400)
+        self.assertFalse(TaskAttachment.objects.filter(task=task).exists())
+
+    def test_file_name_appends_trip_code_in_brackets(self):
+        from apps.collaboration.attachments import task_file_name
+        trip = SimpleNamespace(trip_code='vc.001.bk.2611.001')
+        task = SimpleNamespace(code='TK.2611.007', pk=1, related_trip_id=5, related_trip=trip)
+        self.assertEqual(task_file_name(task, 1, 1, 'a.PNG'), 'TK.2611.007.101[VC.001.BK.2611.001].png')
+        self.assertEqual(task_file_name(task, 0, 12, 'b.pdf'), 'TK.2611.007.012[VC.001.BK.2611.001].pdf')
+        no_trip = SimpleNamespace(code='TK.2611.007', pk=1, related_trip_id=None, related_trip=None)
+        self.assertEqual(task_file_name(no_trip, 2, 3, 'c.jpg'), 'TK.2611.007.203.jpg')
+
+    def test_media_serves_bracket_file_name(self):
+        from django.core.files.base import ContentFile
+        from apps.documents.registry import save_document
+        task = self._task()
+        rel = 'GPX/COLLAB/2026_12/Cong_Viec/TK/TK.2611.007.101[VC.001.BK.2611.001].png'
+        name, _doc = save_document(task.company, 'TASK_ATTACH', rel, ContentFile(b'\x89PNG\r\n\x1a\n', name='a.png'), self.dispatcher_user,
+                                   links=[('TASK', task.id)])
+        att = TaskAttachment(task=task, original_name='a.png', file_size=8)
+        att.file.name = name
+        att.save()
+        self.assertEqual(self.client.get(att.file.url).status_code, 200)
+
+    def test_chat_attachment_named(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._group()
+        res = self.client.post(f'{self.ROOMS}{room.id}/messages/', {'content': 'ảnh', 'files': self._png('IMG_001.png')})
+        self.assertEqual(res.status_code, 201, res.content)
+        name = res.json()['data']['attachments'][0]['file_name']
+        self.assertTrue(name.startswith(f'CHAT{room.id}_') and name.endswith('_01.png'), name)
+        self.assertEqual(res.json()['data']['attachments'][0]['original_name'], 'IMG_001.png')
+
+    # ---- Xóa tệp công việc
+    def test_task_attachment_delete_rules(self):
+        task = self._task()
+        self.client.force_login(self.staff_dispatcher_user)
+        att_id = self._upload(task).json()['data'][0]['id']
+        att = TaskAttachment.objects.get(id=att_id)
+        path = att.file.path
+        self.assertTrue(self.client.get(f'/api/collaboration/tasks/{task.id}/').json()['data']['attachments'][0]['can_delete'])
+        # Người cùng công việc nhưng không phải người tải lên/người giao: không xóa được
+        self.client.force_login(self.accountant_user)
+        self.assertEqual(self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/').status_code, 403)
+        # Người tải lên xóa được trong 24 giờ
+        self.client.force_login(self.staff_dispatcher_user)
+        res = self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/')
+        self.assertEqual(res.status_code, 200, res.content)
+        att = TaskAttachment.all_objects.get(id=att_id)
+        self.assertTrue(att.is_deleted and att.deleted_by_id == self.staff_dispatcher_user.id)
+        self.assertTrue(os.path.exists(path))  # xóa mềm: file vẫn nằm trên đĩa
+        self.assertEqual(self.client.get(f'/api/collaboration/tasks/{task.id}/').json()['data']['attachments'], [])
+        log = TaskActivityLog.objects.filter(task=task, action='Gỡ tệp').first()
+        self.assertIsNotNone(log)
+        self.assertIn(os.path.basename(att.file.name), log.description)
+        self.assertEqual(self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/').status_code, 404)
+
+    def test_task_attachment_uploader_blocked_after_24h_but_reporter_can(self):
+        task = self._task()
+        self.client.force_login(self.staff_dispatcher_user)
+        att_id = self._upload(task).json()['data'][0]['id']
+        TaskAttachment.all_objects.filter(id=att_id).update(created_at=timezone.now() - timedelta(hours=25))
+        self.assertEqual(self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/').status_code, 403)
+        self.client.force_login(self.dispatcher_user)  # người giao việc
+        self.assertEqual(self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/').status_code, 200)
+
+    def test_done_task_attachment_locked_for_uploader(self):
+        task = self._task()
+        self.client.force_login(self.staff_dispatcher_user)
+        att_id = self._upload(task).json()['data'][0]['id']
+        OfficeTask.objects.filter(id=task.id).update(status=TaskStatus.DONE)
+        self.assertEqual(self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/').status_code, 403)
+
+    # ---- Chat
+    def _group(self):
+        res = self.client.post(self.ROOMS, {'name': 'Nhóm ảnh', 'member_ids': [self.staff_dispatcher_user.id, self.accountant_user.id]},
+                               content_type='application/json')
+        self.assertEqual(res.status_code, 201, res.content)
+        return ChatRoom.objects.get(id=res.json()['data']['id'])
+
+    def _chat_with_file(self):
+        self.client.force_login(self.dispatcher_user)
+        room = self._group()
+        self.client.force_login(self.staff_dispatcher_user)
+        res = self.client.post(f'{self.ROOMS}{room.id}/messages/', {'content': '', 'files': self._png()})
+        self.assertEqual(res.status_code, 201, res.content)
+        return room, res.json()['data']['attachments'][0]
+
+    def test_chat_attachment_delete_rules(self):
+        room, att = self._chat_with_file()
+        url = f'{self.ROOMS}{room.id}/attachments/{att["id"]}/'
+        path = ChatAttachment.objects.get(id=att['id']).file.path
+        self.client.force_login(self.accountant_user)  # thành viên khác: không xóa được
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.client.force_login(self.hr_user)  # người ngoài nhóm
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.client.force_login(self.staff_dispatcher_user)  # người gửi
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertTrue(ChatAttachment.all_objects.get(id=att['id']).is_deleted)
+        self.assertTrue(os.path.exists(path))
+        # Bong bóng còn lại với dấu "đã gỡ", không lộ đường dẫn
+        msgs = self.client.get(f'{self.ROOMS}{room.id}/messages/').json()['messages']
+        gone = msgs[0]['attachments'][0]
+        self.assertTrue(gone['is_deleted'])
+        self.assertIsNone(gone['file'])
+
+    def test_chat_attachment_sender_blocked_after_24h_owner_can(self):
+        room, att = self._chat_with_file()
+        ChatAttachment.all_objects.filter(id=att['id']).update(created_at=timezone.now() - timedelta(hours=30))
+        url = f'{self.ROOMS}{room.id}/attachments/{att["id"]}/'
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.client.force_login(self.dispatcher_user)  # chủ nhóm
+        self.assertEqual(self.client.delete(url).status_code, 200)
+
+    # ---- Quyền đọc file qua /media/
+    def test_media_access_follows_room_and_company(self):
+        room, att = self._chat_with_file()
+        rel = ChatAttachment.objects.get(id=att['id']).file.name
+        self.client.force_login(self.accountant_user)
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 200)
+        self.client.force_login(self.hr_user)  # không thuộc nhóm
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 404)
+
+    def test_media_deleted_task_file_hidden(self):
+        task = self._task()
+        att_id = self._upload(task).json()['data'][0]['id']
+        rel = TaskAttachment.objects.get(id=att_id).file.name
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 200)
+        self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/')
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 404)
+
+    # ---- Kho chuẩn: từ chối mặc định, nhật ký truy cập, gỡ mềm hồ sơ
+    def test_registry_path_unregistered_file_is_hidden(self):
+        self.client.force_login(self.dispatcher_user)
+        rel = 'GPX/HR/NV001/CCCD/NV001_CCCD_20261204_01.png'
+        full = os.path.join(settings.MEDIA_ROOT, *rel.split('/'))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'wb') as fh:
+            fh.write(b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 404)  # có trên đĩa nhưng chưa đăng ký kho => từ chối
+
+    def test_access_log_for_restricted_and_download_only(self):
+        from apps.documents.models import DocumentAccessLog, StoredFile
+        task = self._task()
+        att_id = self._upload(task).json()['data'][0]['id']
+        rel = TaskAttachment.objects.get(id=att_id).file.name
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 200)
+        self.assertEqual(DocumentAccessLog.objects.count(), 0)   # C1 xem không ghi
+        self.assertEqual(self.client.get(f'/media/{rel}?dl=1').status_code, 200)
+        log = DocumentAccessLog.objects.get()
+        self.assertEqual((log.action, log.classification, log.user_id), ('DOWNLOAD', 'C1', self.dispatcher_user.id))
+        StoredFile.objects.filter(rel_path=rel).update(classification='C2')
+        from apps.documents.models import Document
+        Document.objects.filter(stored_file__rel_path=rel).update(classification='C2')
+        self.assertEqual(self.client.get(f'/media/{rel}').status_code, 200)
+        self.assertEqual(DocumentAccessLog.objects.count(), 2)   # C2 xem cũng ghi
+
+    def test_delete_attachment_soft_deletes_document_keeps_file(self):
+        from apps.documents.models import Document, StoredFile
+        task = self._task()
+        att_id = self._upload(task).json()['data'][0]['id']
+        rel = TaskAttachment.objects.get(id=att_id).file.name
+        self.client.delete(f'/api/collaboration/tasks/{task.id}/attachments/{att_id}/')
+        doc = Document.all_objects.get(stored_file__rel_path=rel)
+        self.assertTrue(doc.is_deleted)
+        self.assertEqual(doc.deleted_by_id, self.dispatcher_user.id)
+        self.assertTrue(os.path.isfile(os.path.join(settings.MEDIA_ROOT, *rel.split('/'))))
+        self.assertTrue(StoredFile.objects.filter(rel_path=rel).exists())
+
+    def test_task_with_trip_stores_under_ops_bl_cont(self):
+        from apps.documents.paths import task_folder
+        from types import SimpleNamespace
+        from django.utils import timezone as tz
+        trip = SimpleNamespace(created_at=tz.now(), container_number='MSKU1234567', booking_order=SimpleNamespace(hbl_number='HBL1', mbl_number='', booking_number='', booking_code=''), trip_code='VC.1')
+        task = SimpleNamespace(company=self._task().company, code='TK.2611.007', pk=1, related_trip_id=5, related_trip=trip, created_at=tz.now())
+        folder = task_folder(task)
+        self.assertRegex(folder, r'^GPX/OPS/\d{4}_\d{2}/HBL1/MSKU1234567/Cong_Viec/TK\.2611\.007$')

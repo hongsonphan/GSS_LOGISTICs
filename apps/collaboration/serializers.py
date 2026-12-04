@@ -148,10 +148,31 @@ class TaskCommentSerializer(serializers.ModelSerializer):
 
 class TaskAttachmentSerializer(serializers.ModelSerializer):
     uploaded_by_name = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+    file_name = serializers.SerializerMethodField()
+    checklist_stt = serializers.SerializerMethodField()
 
     class Meta:
         model = TaskAttachment
-        fields = ['id', 'task', 'file', 'original_name', 'file_size', 'uploaded_by_name', 'created_at']
+        fields = ['id', 'task', 'file', 'file_name', 'original_name', 'file_size', 'uploaded_by_name',
+                  'uploaded_by', 'checklist', 'checklist_stt', 'can_delete', 'created_at']
+
+    def get_checklist_stt(self, obj):
+        if not obj.checklist_id or obj.checklist.is_deleted:
+            return None
+        from apps.collaboration.attachments import checklist_stt
+        return checklist_stt(obj.checklist) or None
+
+    def get_file_name(self, obj):
+        import os
+        return os.path.basename(obj.file.name) if obj.file else ''
+
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        from apps.collaboration.attachments import can_delete_task_attachment
+        return can_delete_task_attachment(request.user, obj)
 
     def get_uploaded_by_name(self, obj):
         if obj.uploaded_by:
@@ -268,9 +289,29 @@ class OfficeTaskDetailSerializer(serializers.ModelSerializer):
 # ==========================================
 
 class ChatAttachmentSerializer(serializers.ModelSerializer):
+    can_delete = serializers.SerializerMethodField()
+    file_name = serializers.SerializerMethodField()
+
     class Meta:
         model = ChatAttachment
-        fields = ['id', 'file', 'original_name', 'file_size', 'expires_at']
+        fields = ['id', 'file', 'file_name', 'original_name', 'file_size', 'expires_at', 'is_deleted', 'can_delete']
+
+    def get_file_name(self, obj):
+        import os
+        return os.path.basename(obj.file.name) if obj.file and not obj.is_deleted else ''
+
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        from apps.collaboration.attachments import can_delete_chat_attachment
+        return can_delete_chat_attachment(request.user, obj)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if obj.is_deleted:  # tệp đã gỡ: không lộ đường dẫn/tên, bong bóng chỉ hiện "Tệp đã bị gỡ"
+            data.update({'file': None, 'original_name': '', 'file_size': 0})
+        return data
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):

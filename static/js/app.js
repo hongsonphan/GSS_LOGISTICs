@@ -2677,6 +2677,185 @@ window.extractImageFromClipboardEvent = extractImageFromClipboardEvent;
 window.detectActiveUploadContext = detectActiveUploadContext;
 window.attachPastedImage = attachPastedImage;
 
+// ---- src/app/core/file-preview.js ----
+// ==========================================================================
+// XEM TRƯỚC TỆP ĐÍNH KÈM NGAY TRONG TRANG (không cần tải về)
+// Dùng chung cho chat và công việc: openFilePreview(items, index)
+// item = { url, name, size, by, at, canDelete, onDelete: async () => boolean }
+// Ảnh: xem/phóng to; PDF: khung nhúng; txt/csv: hiện chữ; loại khác (Word, Excel, zip...): chỉ có nút Tải.
+// ==========================================================================
+const FILE_PREVIEW_IMAGE_RE = /\.(png|jpe?g|gif|webp)$/i;
+const FILE_PREVIEW_TEXT_RE = /\.(txt|csv)$/i;
+const FILE_PREVIEW_TEXT_MAX = 200 * 1024;
+
+const filePreviewState = { items: [], idx: 0, zoom: false, token: 0 };
+
+function fileKindOf(name) {
+    const n = String(name || '');
+    if (FILE_PREVIEW_IMAGE_RE.test(n)) return 'image';
+    if (/\.pdf$/i.test(n)) return 'pdf';
+    if (FILE_PREVIEW_TEXT_RE.test(n)) return 'text';
+    return 'other';
+}
+
+function _fpEsc(v) {
+    return typeof escapeHtml === 'function' ? escapeHtml(v) : String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function _fpFormatSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+    return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function _fpEnsureModal() {
+    let el = document.getElementById('modal-file-preview');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'modal-file-preview';
+    el.className = 'fixed inset-0 z-[10000] hidden flex items-center justify-center p-3 bg-slate-900/70 backdrop-blur-xs';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[calc(100vh-24px)] flex flex-col overflow-hidden">
+            <div class="bg-teal-800 px-4 py-3 flex items-center justify-between gap-3 text-white shrink-0">
+                <div class="min-w-0">
+                    <h4 id="fp-title" class="font-bold text-xs truncate"></h4>
+                    <p id="fp-sub" class="text-[10.5px] text-teal-200 truncate"></p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="fp-prev" onclick="filePreviewStep(-1)" class="p-1.5 hover:bg-teal-700 rounded-lg text-teal-100 cursor-pointer" aria-label="Tệp trước"><i class="ph-bold ph-caret-left text-base"></i></button>
+                    <span id="fp-counter" class="text-[11px] text-teal-200 tabular-nums"></span>
+                    <button type="button" id="fp-next" onclick="filePreviewStep(1)" class="p-1.5 hover:bg-teal-700 rounded-lg text-teal-100 cursor-pointer" aria-label="Tệp sau"><i class="ph-bold ph-caret-right text-base"></i></button>
+                    <button type="button" onclick="closeFilePreview()" class="p-1.5 hover:bg-teal-700 rounded-lg text-teal-100 hover:text-white cursor-pointer ml-1" aria-label="Đóng"><i class="ph-bold ph-x text-lg"></i></button>
+                </div>
+            </div>
+            <div id="fp-media" class="flex-1 min-h-0 overflow-auto bg-slate-100 flex items-center justify-center"></div>
+            <div class="px-4 py-3 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button type="button" id="fp-delete" onclick="filePreviewDelete()" class="hidden px-3 min-h-[44px] lg:min-h-[36px] bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i class="ph-bold ph-trash"></i> Gỡ tệp</button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <a id="fp-download" href="#" download class="px-3 min-h-[44px] lg:min-h-[36px] bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"><i class="ph-bold ph-download-simple"></i> Tải về</a>
+                    <button type="button" onclick="closeFilePreview()" class="px-3 min-h-[44px] lg:min-h-[36px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold cursor-pointer">Đóng</button>
+                </div>
+            </div>
+        </div>`;
+    el.addEventListener('click', e => { if (e.target === el) closeFilePreview(); });
+    document.body.appendChild(el);
+    document.addEventListener('keydown', e => {
+        const modal = document.getElementById('modal-file-preview');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') { e.stopPropagation(); closeFilePreview(); }
+        else if (e.key === 'ArrowLeft') filePreviewStep(-1);
+        else if (e.key === 'ArrowRight') filePreviewStep(1);
+    }, true);
+    return el;
+}
+
+function openFilePreview(items, index = 0) {
+    const list = (items || []).filter(it => it && it.url);
+    if (!list.length) return;
+    filePreviewState.items = list;
+    filePreviewState.idx = Math.min(Math.max(index, 0), list.length - 1);
+    _fpEnsureModal().classList.remove('hidden');
+    _fpRender();
+}
+
+function closeFilePreview() {
+    const el = document.getElementById('modal-file-preview');
+    if (el) {
+        el.classList.add('hidden');
+        const media = document.getElementById('fp-media');
+        if (media) media.innerHTML = '';  // dừng PDF/ảnh đang tải
+    }
+    filePreviewState.items = [];
+}
+
+function filePreviewStep(delta) {
+    const n = filePreviewState.items.length;
+    if (n < 2) return;
+    filePreviewState.idx = (filePreviewState.idx + delta + n) % n;
+    _fpRender();
+}
+
+function _fpRender() {
+    const it = filePreviewState.items[filePreviewState.idx];
+    if (!it) return;
+    const token = ++filePreviewState.token;
+    filePreviewState.zoom = false;
+    const kind = fileKindOf(it.name || it.url);
+    const sub = [it.by, it.at, it.size ? _fpFormatSize(it.size) : ''].filter(Boolean).join(' · ');
+    const set = (id, text) => { const e = document.getElementById(id); if (e) e.textContent = text; };
+    set('fp-title', it.name || 'Tệp đính kèm');
+    set('fp-sub', sub);
+    const n = filePreviewState.items.length;
+    set('fp-counter', n > 1 ? `${filePreviewState.idx + 1}/${n}` : '');
+    ['fp-prev', 'fp-next'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', n < 2));
+    const dl = document.getElementById('fp-download');
+    if (dl) { dl.href = it.url + (String(it.url).includes('?') ? '&' : '?') + 'dl=1'; dl.setAttribute('download', it.name || ''); }
+    document.getElementById('fp-delete')?.classList.toggle('hidden', !it.canDelete);
+
+    const media = document.getElementById('fp-media');
+    const url = _fpEsc(it.url);
+    const name = _fpEsc(it.name || '');
+    if (kind === 'image') {
+        media.innerHTML = `<img id="fp-img" src="${url}" alt="${name}" class="max-w-full max-h-[70vh] object-contain cursor-zoom-in" onclick="filePreviewToggleZoom()">`;
+    } else if (kind === 'pdf') {
+        media.innerHTML = `<iframe src="${url}" title="${name}" class="w-full h-[70vh] border-0 bg-white"></iframe>`;
+    } else if (kind === 'text') {
+        media.innerHTML = '<div class="p-6 text-xs text-slate-400"><i class="ph ph-spinner ph-spin"></i> Đang tải nội dung...</div>';
+        fetch(it.url, { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+            if (token !== filePreviewState.token) return;
+            const cut = text.length > FILE_PREVIEW_TEXT_MAX;
+            media.innerHTML = `<pre class="w-full h-[70vh] overflow-auto p-4 text-[11.5px] leading-relaxed text-slate-800 bg-white whitespace-pre-wrap break-words">${_fpEsc(cut ? text.slice(0, FILE_PREVIEW_TEXT_MAX) : text)}${cut ? '\n\n… (đã cắt bớt, tải về để xem đủ)' : ''}</pre>`;
+        }).catch(() => {
+            if (token === filePreviewState.token) media.innerHTML = '<div class="p-6 text-xs text-rose-600">Không mở được nội dung tệp.</div>';
+        });
+    } else {
+        media.innerHTML = `<div class="p-10 text-center space-y-2">
+            <i class="ph-bold ph-file text-4xl text-slate-400"></i>
+            <p class="text-xs font-bold text-slate-700">${name}</p>
+            <p class="text-[11px] text-slate-500">Loại tệp này chưa xem trước được. Bấm <strong>Tải về</strong> để mở bằng ứng dụng trên máy.</p>
+        </div>`;
+    }
+}
+
+function filePreviewToggleZoom() {
+    const img = document.getElementById('fp-img');
+    if (!img) return;
+    filePreviewState.zoom = !filePreviewState.zoom;
+    img.classList.toggle('max-w-full', !filePreviewState.zoom);
+    img.classList.toggle('max-h-[70vh]', !filePreviewState.zoom);
+    img.classList.toggle('cursor-zoom-in', !filePreviewState.zoom);
+    img.classList.toggle('cursor-zoom-out', filePreviewState.zoom);
+}
+
+async function filePreviewDelete() {
+    const it = filePreviewState.items[filePreviewState.idx];
+    if (!it || !it.canDelete || typeof it.onDelete !== 'function') return;
+    const ok = await showConfirmModal({
+        type: 'danger',
+        title: 'Gỡ tệp đính kèm',
+        message: `Gỡ "${it.name || 'tệp này'}" khỏi nội dung? Tệp được ẩn khỏi mọi người và ghi nhật ký; bản lưu trong hệ thống không bị xóa.`,
+        confirmText: 'Gỡ tệp',
+        icon: 'ph-bold ph-trash text-2xl'
+    });
+    if (!ok) return;
+    const done = await it.onDelete();
+    if (!done) return;
+    filePreviewState.items.splice(filePreviewState.idx, 1);
+    if (!filePreviewState.items.length) { closeFilePreview(); return; }
+    filePreviewState.idx = Math.min(filePreviewState.idx, filePreviewState.items.length - 1);
+    _fpRender();
+}
+
+window.openFilePreview = openFilePreview;
+window.closeFilePreview = closeFilePreview;
+window.filePreviewStep = filePreviewStep;
+window.filePreviewDelete = filePreviewDelete;
+window.filePreviewToggleZoom = filePreviewToggleZoom;
+window.fileKindOf = fileKindOf;
+
 // ---- src/app/core/combobox.js ----
 // =========================================================================
 // UNIVERSAL SEARCHABLE DROPDOWN / COMBOBOX COMPONENT (GSS TMS STANDARD)
@@ -55220,6 +55399,7 @@ function renderDrawerChecklists(checklists) {
 
     if (checklists.length === 0) {
         listEl.innerHTML = '<div class="text-xs text-slate-400 italic py-1">Chưa có bước kiểm tra nào</div>';
+        renderTaskAttachTargetOptions([]);
         return;
     }
 
@@ -55231,11 +55411,33 @@ function renderDrawerChecklists(checklists) {
                     ${escapeHtml(c.title)}
                 </span>
             </label>
-            <button type="button" onclick="deleteChecklistItem(${c.id})" class="text-slate-400 hover:text-rose-600 p-1 transition-colors">
-                <i class="ph ph-trash text-xs"></i>
-            </button>
+            <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" onclick="attachToChecklistItem(${c.id})" class="text-slate-400 hover:text-teal-700 p-1 transition-colors cursor-pointer" title="Đính kèm tệp vào bước này" aria-label="Đính kèm tệp vào bước này">
+                    <i class="ph ph-paperclip text-xs"></i>
+                </button>
+                <button type="button" onclick="deleteChecklistItem(${c.id})" class="text-slate-400 hover:text-rose-600 p-1 transition-colors cursor-pointer" aria-label="Xóa bước">
+                    <i class="ph ph-trash text-xs"></i>
+                </button>
+            </div>
         </div>
     `).join('');
+    renderTaskAttachTargetOptions(checklists);
+}
+
+// Ô chọn "Gắn vào bước": tệp tải lên/dán ảnh sau đó được đặt tên <Mã việc>.<STT bước>_<nn>
+function renderTaskAttachTargetOptions(checklists) {
+    const sel = document.getElementById('task-attach-checklist');
+    if (!sel) return;
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">Chung cho công việc</option>' +
+        (checklists || []).map((c, i) => `<option value="${c.id}">Bước ${String(i + 1).padStart(2, '0')}: ${escapeHtml(c.title).slice(0, 40)}</option>`).join('');
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function attachToChecklistItem(itemId) {
+    const sel = document.getElementById('task-attach-checklist');
+    if (sel) sel.value = String(itemId);
+    document.getElementById('task-upload-file-input')?.click();
 }
 
 async function addChecklistItem() {
@@ -55306,17 +55508,70 @@ function renderDrawerAttachments(attachments) {
         return;
     }
 
+    taskAttachmentCache = {};
+    attachments.forEach(a => { taskAttachmentCache[a.id] = a; });
     listEl.innerHTML = attachments.map(att => `
-        <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-            <span class="flex items-center gap-1.5 font-medium text-slate-800 truncate">
-                <i class="ph-bold ph-paperclip text-teal-600"></i>
-                ${escapeHtml(att.original_name)}
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+            <button type="button" onclick="openTaskAttachmentPreview(${att.id})" class="flex items-center gap-1.5 font-medium text-slate-800 hover:text-teal-800 min-w-0 text-left cursor-pointer" title="Bấm để xem trước">
+                <i class="ph-bold ${fileKindOf(att.original_name) === 'image' ? 'ph-image' : 'ph-paperclip'} text-teal-600 shrink-0"></i>
+                <span class="truncate">${escapeHtml(att.original_name)}</span>
+                ${att.checklist_stt ? `<span class="px-1.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[10px] font-bold shrink-0">Bước ${String(att.checklist_stt).padStart(2, '0')}</span>` : ''}
+            </button>
+            <span class="flex items-center gap-1 shrink-0">
+                <a href="${att.file}" download="${escapeHtml(att.file_name || att.original_name)}" class="px-2 py-0.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded font-bold text-[11px] transition-colors">Tải</a>
+                ${att.can_delete ? `<button type="button" onclick="deleteTaskAttachment(${att.id})" class="text-slate-400 hover:text-rose-600 p-1 cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph ph-trash text-xs"></i></button>` : ''}
             </span>
-            <a href="${att.file}" target="_blank" download class="px-2 py-0.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded font-bold text-[11px] transition-colors shrink-0">
-                Tải
-            </a>
         </div>
     `).join('');
+}
+
+let taskAttachmentCache = {};
+
+function _taskAttachmentItem(att) {
+    return {
+        url: att.file,
+        name: att.file_name || att.original_name,
+        size: att.file_size,
+        by: att.uploaded_by_name,
+        at: att.created_at ? new Date(att.created_at).toLocaleString('vi-VN') : '',
+        canDelete: !!att.can_delete,
+        onDelete: () => deleteTaskAttachment(att.id, true)
+    };
+}
+
+function openTaskAttachmentPreview(attId) {
+    const all = Object.values(taskAttachmentCache);
+    const idx = all.findIndex(a => a.id === attId);
+    if (idx >= 0) openFilePreview(all.map(_taskAttachmentItem), idx);
+}
+
+async function deleteTaskAttachment(attId, confirmed = false) {
+    if (!currentViewingTaskId) return false;
+    if (!confirmed) {
+        const ok = await showConfirmModal({
+            type: 'danger', title: 'Gỡ tệp đính kèm',
+            message: 'Gỡ tệp này khỏi công việc? Tệp được ẩn và ghi nhật ký; bản lưu trong hệ thống không bị xóa.',
+            confirmText: 'Gỡ tệp', icon: 'ph-bold ph-trash text-2xl'
+        });
+        if (!ok) return false;
+    }
+    try {
+        const res = await authFetch(`/api/collaboration/tasks/${currentViewingTaskId}/attachments/${attId}/`, {
+            method: 'DELETE', headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            showToast('success', json.message || 'Đã gỡ tệp đính kèm');
+            delete taskAttachmentCache[attId];
+            openTaskDetailDrawer(currentViewingTaskId);
+            return true;
+        }
+        showToast('error', json.message || 'Không gỡ được tệp.');
+    } catch (err) {
+        console.error('Error deleting attachment:', err);
+        showToast('error', 'Không gỡ được tệp.');
+    }
+    return false;
 }
 
 async function uploadTaskAttachment(e) {
@@ -55326,6 +55581,8 @@ async function uploadTaskAttachment(e) {
     for (let i = 0; i < files.length; i++) {
         formData.append('files', files[i]);
     }
+    const stepSel = document.getElementById('task-attach-checklist');
+    if (stepSel && stepSel.value) formData.append('checklist_id', stepSel.value);
 
     try {
         const headers = getAuthHeaders();
@@ -55339,9 +55596,14 @@ async function uploadTaskAttachment(e) {
         if (json.success) {
             showToast('success', 'Đã tải tệp lên thành công');
             openTaskDetailDrawer(currentViewingTaskId);
+        } else {
+            showToast('error', json.message || 'Không tải được tệp lên.');
         }
     } catch (err) {
         console.error('Error uploading attachment:', err);
+        showToast('error', 'Không tải được tệp lên.');
+    } finally {
+        if (e.target && 'value' in e.target) e.target.value = '';  // cho phép chọn lại đúng tệp vừa rồi
     }
 }
 
@@ -55982,13 +56244,18 @@ async function handleCreateTaskSubmit(e) {
                     createTaskInitialFiles.forEach(f => formData.append('files', f));
                     const uploadHeaders = typeof getAuthHeaders === 'function' ? getAuthHeaders() : {};
                     delete uploadHeaders['Content-Type']; // Để browser tự động set multipart boundary
-                    await fetch(`/api/collaboration/tasks/${newTaskId}/attachments/`, {
+                    const upRes = await fetch(`/api/collaboration/tasks/${newTaskId}/attachments/`, {
                         method: 'POST',
                         headers: uploadHeaders,
                         body: formData
                     });
+                    if (!upRes.ok) {
+                        const upJson = await upRes.json().catch(() => ({}));
+                        showToast('warning', `Công việc đã tạo nhưng tệp đính kèm chưa tải lên được: ${upJson.message || 'lỗi không xác định'}. Mở công việc để tải lại.`);
+                    }
                 } catch (errUpload) {
                     console.error('Error uploading initial attachments:', errUpload);
+                    showToast('warning', 'Công việc đã tạo nhưng tệp đính kèm chưa tải lên được. Mở công việc để tải lại.');
                 }
             }
 
@@ -56040,6 +56307,81 @@ function syncMobileChatViewport() {
 }
 window.syncMobileChatViewport = syncMobileChatViewport;
 
+
+// ---- Tệp đính kèm trong tin nhắn: bấm để xem trước, gỡ (xóa mềm) khi có quyền
+let chatAttachmentCache = {};
+
+function renderChatAttachmentHtml(att, isMe) {
+    chatAttachmentCache[att.id] = att;
+    if (att.is_deleted || !att.file) {
+        return `<div class="flex items-center gap-1.5 text-[10.5px] italic ${isMe ? 'text-teal-100' : 'text-slate-400'}"><i class="ph ph-prohibit"></i> Tệp đã bị gỡ</div>`;
+    }
+    const name = att.original_name || att.file_name || 'Tệp đính kèm';
+    const del = att.can_delete
+        ? `<button type="button" onclick="event.stopPropagation(); deleteChatAttachment(${att.id})" class="absolute top-1 right-1 p-1 rounded-md bg-slate-900/60 hover:bg-rose-600 text-white cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph-bold ph-trash text-xs"></i></button>`
+        : '';
+    if (fileKindOf(name) === 'image') {
+        return `
+            <div class="relative rounded-lg overflow-hidden border ${isMe ? 'border-teal-600/80' : 'border-slate-200'} max-w-[240px]">
+                <button type="button" onclick="openChatAttachmentPreview(${att.id})" class="block w-full cursor-zoom-in" title="Bấm để xem">
+                    <img src="${att.file}" alt="${escapeHtml(name)}" class="w-full max-h-56 object-cover hover:scale-102 transition-transform duration-200 rounded-lg" loading="lazy" />
+                </button>
+                ${del}
+            </div>`;
+    }
+    return `
+        <div class="relative flex items-center gap-1.5 text-[10.5px] ${isMe ? 'text-teal-100 hover:text-white' : 'text-teal-700'}">
+            <button type="button" onclick="openChatAttachmentPreview(${att.id})" class="flex items-center gap-1.5 hover:underline text-left cursor-pointer min-w-0" title="Bấm để xem">
+                <i class="ph-bold ph-paperclip shrink-0"></i> <span class="truncate">${escapeHtml(name)}</span>
+            </button>
+            ${att.can_delete ? `<button type="button" onclick="deleteChatAttachment(${att.id})" class="ml-1 p-0.5 opacity-70 hover:opacity-100 cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph ph-trash text-xs"></i></button>` : ''}
+        </div>`;
+}
+
+function _chatAttachmentItem(att) {
+    return {
+        url: att.file,
+        name: att.original_name || att.file_name,
+        size: att.file_size,
+        canDelete: !!att.can_delete,
+        onDelete: () => deleteChatAttachment(att.id, true)
+    };
+}
+
+function openChatAttachmentPreview(attId) {
+    const open = Object.values(chatAttachmentCache).filter(a => a.file && !a.is_deleted);
+    const idx = open.findIndex(a => a.id === attId);
+    if (idx >= 0) openFilePreview(open.map(_chatAttachmentItem), idx);
+}
+
+async function deleteChatAttachment(attId, confirmed = false) {
+    if (!chatActiveRoomId) return false;
+    if (!confirmed) {
+        const ok = await showConfirmModal({
+            type: 'danger', title: 'Gỡ tệp đính kèm',
+            message: 'Gỡ tệp này khỏi cuộc trò chuyện? Tệp được ẩn với mọi người; bản lưu trong hệ thống không bị xóa.',
+            confirmText: 'Gỡ tệp', icon: 'ph-bold ph-trash text-2xl'
+        });
+        if (!ok) return false;
+    }
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${chatActiveRoomId}/attachments/${attId}/`, {
+            method: 'DELETE', headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            showToast('success', json.message || 'Đã gỡ tệp đính kèm');
+            if (chatAttachmentCache[attId]) { chatAttachmentCache[attId].is_deleted = true; chatAttachmentCache[attId].file = null; }
+            if (typeof openChatRoom === 'function') openChatRoom(chatActiveRoomId, document.getElementById('chat-header-title')?.textContent || '');
+            return true;
+        }
+        showToast('error', json.message || 'Không gỡ được tệp.');
+    } catch (e) {
+        console.error('Error deleting chat attachment:', e);
+        showToast('error', 'Không gỡ được tệp.');
+    }
+    return false;
+}
 
 function formatChatMessageContent(rawText, isMe) {
     if (!rawText) return '';
@@ -56309,23 +56651,7 @@ async function pollChatMessages(isPeriodic = true) {
                         <div class="whitespace-pre-line break-words">${formatChatMessageContent(msg.content, isMe)}</div>
                         ${msg.attachments && msg.attachments.length > 0 ? `
                             <div class="mt-2 space-y-1.5 pt-1.5 border-t ${isMe ? 'border-teal-600' : 'border-slate-100'}">
-                                ${msg.attachments.map(att => {
-                                    const isImg = att.file && /\.(png|jpe?g|gif|webp)$/i.test(att.original_name || att.file);
-                                    if (isImg) {
-                                        return `
-                                            <div class="rounded-lg overflow-hidden border ${isMe ? 'border-teal-600/80' : 'border-slate-200'} max-w-[240px]">
-                                                <a href="${att.file}" target="_blank" rel="noopener noreferrer">
-                                                    <img src="${att.file}" alt="${escapeHtml(att.original_name)}" class="w-full max-h-56 object-cover hover:scale-102 transition-transform duration-200 rounded-lg cursor-pointer" loading="lazy" />
-                                                </a>
-                                            </div>
-                                        `;
-                                    }
-                                    return `
-                                        <a href="${att.file}" target="_blank" download class="flex items-center gap-1.5 text-[10.5px] ${isMe ? 'text-teal-100 hover:text-white' : 'text-teal-700 hover:underline'}">
-                                            <i class="ph-bold ph-paperclip"></i> ${escapeHtml(att.original_name)}
-                                        </a>
-                                    `;
-                                }).join('')}
+                                ${msg.attachments.map(att => renderChatAttachmentHtml(att, isMe)).join('')}
                             </div>
                         ` : ''}
                     </div>

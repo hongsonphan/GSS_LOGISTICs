@@ -177,7 +177,8 @@ erDiagram
 - `documents.TripDocument`: Lưu trữ ảnh chụp phiếu EIR lấy cont, EIR hạ cont, biên bản giao nhận hàng (POD), phiếu cân xe, hóa đơn nâng hạ, và file Booking / Lệnh cấp rỗng (`BOOKING_NOTE`) kèm kết quả nhận diện OCR AI. Tự động sinh bản ghi chứng từ khi chuyến xe có file booking đính kèm.
 
 #### H. Kho file Chứng từ (`apps/documents`, GĐ1–GĐ4)
-- `documents.StoredFile` (`PublicIdModel` + `CompanyOwnedModel`, RLS theo `company`): `rel_path` (đường dẫn dưới `MEDIA_ROOT`, duy nhất theo công ty), `original_name`, `mime`, `size_bytes`, `sha256`, `uploaded_by_label`, `storage_state` (`LIVE`/`ARCHIVED`), `archive` (FK `ArchiveBundle`), `archive_member` (tên file trong zip). Có xóa mềm.
+- Kho tài liệu thống nhất (migration `documents/0005`): `documents.DocumentCategory` (loại tài liệu, duy nhất theo `company, code`), `documents.Document` (hồ sơ logic, nhãn `classification` C0–C3, `retention_until`, `legal_hold`, `expires_on`, `supersedes`, FK `stored_file`), `documents.DocumentLink` (`entity_type`/`entity_id`, duy nhất theo tài liệu và thực thể), `documents.DocumentAccessLog` (chỉ thêm). Tất cả có cột `company` nên tự có RLS.
+- `documents.StoredFile` (`PublicIdModel` + `CompanyOwnedModel`, RLS theo `company`; thêm `classification`): `rel_path` (đường dẫn dưới `MEDIA_ROOT`, duy nhất theo công ty), `original_name`, `mime`, `size_bytes`, `sha256`, `uploaded_by_label`, `storage_state` (`LIVE`/`ARCHIVED`), `archive` (FK `ArchiveBundle`), `archive_member` (tên file trong zip). Có xóa mềm.
 - `documents.TripDocument`: thêm `stored_file` (FK, tự đăng ký khi lưu) và `reject_reason`; vẫn là bản ghi liên kết chuyến - loại - chặng.
 - `documents.ArchiveBundle` (theo `company`): `bl_key`, `rel_path` (`<MÃ>_Archive/<Năm>/<Số_BL>.zip`), `size_bytes`, `sha256`, `file_count`, `verified_at`.
 - `documents.DocumentSettings` (theo `company`): `archive_enabled` (mặc định tắt), `archive_after_months` (mặc định 6, 1–120).

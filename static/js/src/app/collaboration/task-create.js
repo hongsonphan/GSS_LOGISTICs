@@ -542,13 +542,18 @@ async function handleCreateTaskSubmit(e) {
                     createTaskInitialFiles.forEach(f => formData.append('files', f));
                     const uploadHeaders = typeof getAuthHeaders === 'function' ? getAuthHeaders() : {};
                     delete uploadHeaders['Content-Type']; // Để browser tự động set multipart boundary
-                    await fetch(`/api/collaboration/tasks/${newTaskId}/attachments/`, {
+                    const upRes = await fetch(`/api/collaboration/tasks/${newTaskId}/attachments/`, {
                         method: 'POST',
                         headers: uploadHeaders,
                         body: formData
                     });
+                    if (!upRes.ok) {
+                        const upJson = await upRes.json().catch(() => ({}));
+                        showToast('warning', `Công việc đã tạo nhưng tệp đính kèm chưa tải lên được: ${upJson.message || 'lỗi không xác định'}. Mở công việc để tải lại.`);
+                    }
                 } catch (errUpload) {
                     console.error('Error uploading initial attachments:', errUpload);
+                    showToast('warning', 'Công việc đã tạo nhưng tệp đính kèm chưa tải lên được. Mở công việc để tải lại.');
                 }
             }
 

@@ -3,6 +3,19 @@
 Repo khởi tạo ngày 09/11/2026 từ mã nguồn GSS_LOGISTICs (master `1d7884c`), không mang lịch sử git cũ.
 Nhật ký của hệ thống trước đó không chuyển sang repo này.
 
+## 2026-12-04 – Tệp đính kèm chat/công việc: tên chuẩn, xem trước ngay, gỡ tệp của mình, kiểm quyền đọc file
+
+### Added
+- **Kho tài liệu thống nhất (đợt 1):** bảng mới `DocumentCategory` (loại tài liệu: vùng, nhãn bảo mật mặc định, quyền, hạn lưu, đơn vị nén), `Document` (hồ sơ logic: nhãn C0–C3, hạn lưu, giữ pháp lý, hiệu lực, phiên bản), `DocumentLink` (gắn tài liệu vào chuyến/công việc/phòng chat/nhân viên/xe...), `DocumentAccessLog` (ai mở/tải; C2 và C3 luôn ghi, C1 khi tải qua `?dl=1`) và các trường `StoredFile.classification`, `ArchiveBundle.kind/zone/period/encrypted` (migration `documents/0005`). Một cửa lưu file: `apps/documents/registry.save_document`; cây thư mục chuẩn một gốc mỗi công ty: `apps/documents/paths.py`. Đính kèm công việc/chat đã chuyển sang kho này; `/media/<MÃ>/<VÙNG>/...` từ chối mặc định file chưa đăng ký hoặc đã gỡ. Thiết kế đầy đủ (vùng OPS/FIN/HR/FLEET/CORP/COLLAB/PUBLIC/ARCHIVE, nhãn bảo mật, hạn lưu, nén, sao lưu): `docs/17` mục 6e. Nén lưu trữ tổng quát và di chuyển file cũ là các đợt sau (`docs/12` mục 12).
+- **Tên chuẩn cho tệp đính kèm công việc:** `[Mã việc].[Bước][nn][[Mã chuyến]].ext`, ví dụ `TK.2611.007.101[VC.001.BK.2611.001].png`: `101` = bước 1, ảnh 01 (nn luôn 2 chữ số cuối; bước 10 ảnh 02 là `1002`); tệp chung không gắn bước dùng bước 0 (`.001`); mã chuyến (mã DV, GSS dạng `VC.001.BK.2611.001`) đặt trong ngoặc vuông, chỉ có khi công việc gắn chuyến xe. Tối đa 10 tệp đang có mỗi bước (tệp đã gỡ không tính), số ảnh đã gỡ không dùng lại. Tệp chat: gắn thẻ việc thì theo quy tắc trên (bước 0), không thì `CHAT<id phòng>_<YYYYMMDD>_<nn>`. Lưu trong kho chuẩn (xem mục «Kho tài liệu thống nhất»): công việc gắn chuyến ở `<MÃ>/OPS/<Năm_Tháng>/<B/L>/<Cont>/Cong_Viec/<Mã việc>/`, công việc không gắn chuyến ở `<MÃ>/COLLAB/<Năm_Tháng>/Cong_Viec/<Mã việc>/`, chat ở `<MÃ>/COLLAB/<Năm_Tháng>/Chat/<id phòng>/`. Tên người dùng chọn giữ ở "Tên tệp gốc" để hiển thị. Tệp cũ không đổi tên.
+- **Gắn tệp vào bước checklist:** nút kẹp giấy ở từng bước và ô "Gắn vào" khi tải/dán ảnh (`checklist_id` của `POST tasks/<id>/attachments/`).
+- **Xem trước ngay không cần tải về:** bấm tên tệp/ảnh trong chat và công việc mở khung xem (ảnh có phóng to, PDF, txt/csv; chuyển tệp bằng phím mũi tên). Word/Excel/zip chưa xem trước được, chỉ có nút Tải.
+- **Gỡ tệp đính kèm** (xóa mềm, giữ bản lưu, ghi nhật ký có tên tệp): `DELETE tasks/<id>/attachments/<att>/` và `DELETE chat/rooms/<id>/attachments/<att>/`. Người tải lên/người gửi gỡ trong 24 giờ; người giao việc, cấp ≥ 80 (công việc) hoặc chủ nhóm (chat) và quản trị gỡ lúc nào cũng được; công việc đã hoàn thành chỉ quản trị gỡ. Chat hiện "Tệp đã bị gỡ". Migration `collaboration/0006_attachment_checklist_delete`.
+
+### Fixed
+- **Kiểm quyền đọc file** `/media/chat_attachments/`, `/media/office_tasks/` và kho chuẩn `<MÃ>/COLLAB|OPS/...`: trước đây mọi tài khoản đăng nhập biết đường dẫn đều mở được; nay chỉ người cùng công ty (tệp công việc) hoặc thành viên phòng (tệp chat), tệp đã gỡ trả 404.
+- Lỗi tải tệp lúc tạo công việc không còn bị nuốt im lặng (báo cho người dùng).
+
 ## 2026-12-01 – Hành chính & Nhân sự: hợp đồng lao động, chấm công, chính sách và bảng lương (H2–H4), ngày phép cài đặt được, «Đơn nghỉ của tôi»
 
 ### Added

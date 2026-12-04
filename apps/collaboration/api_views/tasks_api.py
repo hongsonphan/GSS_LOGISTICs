@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from rest_framework import views, status, permissions
 from rest_framework.response import Response
@@ -252,7 +253,7 @@ class OfficeTaskListCreateAPIView(views.APIView):
                 link_url=f"/tasks/{task.hashid}/"
             )
 
-        serializer = OfficeTaskDetailSerializer(task)
+        serializer = OfficeTaskDetailSerializer(task, context={'request': request})
         return Response({'success': True, 'data': serializer.data, 'message': f'Đã tạo công việc {task.code} thành công.'}, status=status.HTTP_201_CREATED)
 
 
@@ -286,7 +287,7 @@ class OfficeTaskDetailAPIView(views.APIView):
         except OfficeTask.DoesNotExist:
             return Response({'success': False, 'message': 'Không tìm thấy công việc.'}, status=status.HTTP_404_NOT_FOUND)
 
-        serializer = OfficeTaskDetailSerializer(task)
+        serializer = OfficeTaskDetailSerializer(task, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     def put(self, request, pk):
@@ -355,7 +356,7 @@ class OfficeTaskDetailAPIView(views.APIView):
                 description="; ".join(changes)
             )
 
-        serializer = OfficeTaskDetailSerializer(task)
+        serializer = OfficeTaskDetailSerializer(task, context={'request': request})
         return Response({'success': True, 'data': serializer.data, 'message': 'Cập nhật công việc thành công.'})
 
     def delete(self, request, pk):
@@ -542,26 +543,67 @@ class OfficeTaskAttachmentAPIView(views.APIView):
         err = validate_attachment_files(files)
         if err:
             return Response({'success': False, 'message': err}, status=status.HTTP_400_BAD_REQUEST)
-        created_attachments = []
-        for f in files:
-            att = TaskAttachment.objects.create(
-                task=task,
-                file=f,
-                original_name=f.name,
-                file_size=f.size,
-                uploaded_by=request.user
-            )
-            created_attachments.append(att)
 
+        checklist = None
+        checklist_id = request.data.get('checklist_id') or None
+        if checklist_id:
+            if not str(checklist_id).isdigit():
+                return Response({'success': False, 'message': 'Mục kiểm tra không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
+            checklist = TaskChecklist.objects.filter(id=int(checklist_id), task=task, is_deleted=False).first()
+            if checklist is None:
+                return Response({'success': False, 'message': 'Mục kiểm tra không thuộc công việc này.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        from apps.collaboration.attachments import AttachmentNameError, store_task_file
+        from apps.collaboration.attachments import MAX_FILES_PER_STEP
+        live = TaskAttachment.objects.filter(task=task, checklist=checklist).count()
+        if live + len(files) > MAX_FILES_PER_STEP:
+            where = 'Bước này' if checklist else 'Phần tệp chung'
+            return Response({'success': False, 'message': f'Mỗi bước tối đa {MAX_FILES_PER_STEP} tệp đính kèm ({where} đang có {live}); hãy gắn sang bước khác hoặc gỡ bớt.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        created_attachments = []
+        try:
+            for f in files:
+                att = TaskAttachment(task=task, original_name=f.name, file_size=f.size, uploaded_by=request.user, checklist=checklist)
+                att.file.name = store_task_file(task, checklist, f, request.user)
+                att.save()
+                created_attachments.append(att)
+        except AttachmentNameError as exc:
+            if not created_attachments:
+                return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'success': False, 'message': f'Đã tải {len(created_attachments)} tệp; phần còn lại bị từ chối: {exc}'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        names = ', '.join(os.path.basename(a.file.name) for a in created_attachments)
         TaskActivityLog.objects.create(
             task=task,
             user=request.user,
             action="Đính kèm tệp",
-            description=f"Đã tải lên {len(created_attachments)} tệp tài liệu"
+            description=f"Đã tải lên {len(created_attachments)} tệp: {names}"
         )
 
-        serializer = TaskAttachmentSerializer(created_attachments, many=True)
+        serializer = TaskAttachmentSerializer(created_attachments, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data}, status=status.HTTP_201_CREATED)
+
+
+class OfficeTaskAttachmentDetailAPIView(views.APIView):
+    """Gỡ một tệp đính kèm của công việc (xóa mềm, giữ file trên đĩa, ghi nhật ký)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, pk, att_id):
+        task = OfficeTask.objects.filter(pk=resolve_task_id(pk), is_deleted=False).first()
+        if task is None:
+            return Response({'success': False, 'message': 'Không tìm thấy công việc.'}, status=status.HTTP_404_NOT_FOUND)
+        att = TaskAttachment.objects.filter(id=att_id, task=task).first()
+        if att is None:
+            return Response({'success': False, 'message': 'Không tìm thấy tệp đính kèm.'}, status=status.HTTP_404_NOT_FOUND)
+        from apps.collaboration.attachments import can_delete_task_attachment, soft_delete
+        if not can_delete_task_attachment(request.user, att):
+            return Response({'success': False, 'message': 'Bạn không có quyền gỡ tệp này (người tải lên chỉ gỡ được trong 24 giờ, công việc đã hoàn thành chỉ quản trị gỡ).'},
+                            status=status.HTTP_403_FORBIDDEN)
+        name = os.path.basename(att.file.name)
+        soft_delete(att, request.user)
+        TaskActivityLog.objects.create(task=task, user=request.user, action="Gỡ tệp", description=f"Đã gỡ tệp {name} ({att.original_name})")
+        return Response({'success': True, 'message': 'Đã gỡ tệp đính kèm.'})
 
 
 class OfficeTaskDirectoryAPIView(views.APIView):
@@ -733,7 +775,7 @@ class OfficeTaskExtensionAPIView(views.APIView):
                     link_url=f"/tasks/{task.hashid}/"
                 )
 
-            serializer = OfficeTaskDetailSerializer(task)
+            serializer = OfficeTaskDetailSerializer(task, context={'request': request})
             return Response({
                 'success': True,
                 'message': f'Đã gửi đề xuất gia hạn đến ngày {new_due} thành công. Vui lòng chờ người giao việc phê duyệt.',
@@ -787,7 +829,7 @@ class OfficeTaskExtensionAPIView(views.APIView):
                     link_url=f"/tasks/{task.hashid}/"
                 )
 
-            serializer = OfficeTaskDetailSerializer(task)
+            serializer = OfficeTaskDetailSerializer(task, context={'request': request})
             return Response({
                 'success': True,
                 'message': f'Đã phê duyệt gia hạn công việc đến ngày {new_due}.',
@@ -841,7 +883,7 @@ class OfficeTaskExtensionAPIView(views.APIView):
                     link_url=f"/tasks/{task.hashid}/"
                 )
 
-            serializer = OfficeTaskDetailSerializer(task)
+            serializer = OfficeTaskDetailSerializer(task, context={'request': request})
             return Response({
                 'success': True,
                 'message': 'Đã từ chối đề xuất gia hạn. Hạn chót ban đầu vẫn được giữ nguyên.',
@@ -879,7 +921,7 @@ class OfficeTaskExtensionAPIView(views.APIView):
                     link_url=f"/tasks/{task.hashid}/"
                 )
 
-            serializer = OfficeTaskDetailSerializer(task)
+            serializer = OfficeTaskDetailSerializer(task, context={'request': request})
             return Response({
                 'success': True,
                 'message': 'Đã thu hồi đề xuất gia hạn.',

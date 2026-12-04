@@ -123,6 +123,30 @@ Trang 404: mọi lỗi 404 dạng HTML dùng `templates/404.html` của GSS, k�
 - **Lệnh:** `python manage.py archive_stored_files` (chạy thử) / `--apply` (nén thật, chỉ công ty đã bật) / `--force --months N` (kiểm thử thủ công) / `--restore <id gói>` (khôi phục về đúng vị trí cũ, kiểm sha256). Nên đặt cron mỗi đêm sau khi sao lưu (`scripts/backup_vps.sh`); gói `<MÃ>_Archive/` nằm trong thư mục media nên được sao lưu cùng.
 - **sha256 ghi ngay khi lưu file** (`register_stored_file`).
 
+## 6e. Kho tài liệu thống nhất (thiết kế chốt 04/12/2026, đợt 1 đã có mã)
+
+**Mục tiêu:** một nơi lưu duy nhất cho mọi tài liệu (chứng từ chuyến, công việc, chat, hồ sơ nhân sự, giấy tờ xe, thông báo/quyết định...), có phân vùng, nhãn bảo mật, hạn lưu, nhật ký truy cập, nén và sao lưu theo cùng một logic. Tham chiếu: ISO 15489 (hồ sơ), ISO 27001 A.5.12-13 (phân loại), ISO 14721 OAIS (tầng lưu trữ), Nghị định 13/2023/NĐ-CP (dữ liệu cá nhân), sao lưu 3-2-1.
+
+**Nguyên tắc:** (1) CSDL là nguồn sự thật, thư mục là bản đọc được bằng mắt; mọi file phải có `StoredFile` + `Document`. (2) Trục thư mục theo vòng đời: giao dịch theo tháng, hồ sơ chủ thể (nhân viên, xe) theo chủ thể, văn bản công ty theo năm. (3) Nhãn bảo mật quyết định quyền xem, nhật ký, mã hóa, nén, chia sẻ. (4) Không xóa cứng; hết hạn lưu chuyển kho lạnh; `legal_hold` chặn dọn dẹp. (5) Một gốc mỗi công ty để sao lưu một lần.
+
+**Nhãn bảo mật:** C0 Nội bộ chung (thông báo, quyết định, avatar; không ghi nhật ký), C1 Vận hành (chứng từ chuyến, công việc, chat, giấy tờ xe; ghi khi tải), C2 Hạn chế (hóa đơn, đề nghị thanh toán, hợp đồng khách; luôn ghi), C3 Mật (CCCD, GPLX, hợp đồng lao động, lương, ảnh gốc có GPS; luôn ghi, mã hóa ứng dụng ở đợt sau).
+
+**Cây thư mục (một gốc mỗi công ty; `<MÃ>` = GPX hoặc C<mã số>):**
+```
+media/<MÃ>/
+  OPS/<YYYY_MM>/<Số_BL>/<Số_Cont>/{Chung_Tu_Hanh_Trinh, Hoa_Don_Nang_Ha_OCR, Cong_Viec/<MÃ_TASK>, ...}   nén theo B/L
+  FIN/<YYYY_MM>/...   HR/<Mã_NV>/...   FLEET/<Biển_số>/...   CORP/<YYYY>/...
+  COLLAB/<YYYY_MM>/{Cong_Viec/<MÃ_TASK>, Chat/<id phòng>}
+  PUBLIC/...   ARCHIVE/<ZONE>/<Năm>/<gói>.zip
+```
+Gói nén nằm trong cùng gốc nên một lần sao lưu gốc là đủ (zip bất biến, sao lưu tăng dần chỉ chép một lần).
+
+**Mô hình (đợt 1):** `DocumentCategory` (mỗi công ty; tạo lười từ `registry.DEFAULT_CATEGORIES`), `Document`, `DocumentLink` (tham chiếu mềm `entity_type/entity_id`, unique theo tài liệu và thực thể), `DocumentAccessLog` (chỉ thêm). Quyền mở `/media/<MÃ>/<VÙNG>/...`: file phải có `StoredFile`, có `Document` chưa gỡ và người xem thỏa một liên kết (công việc tồn tại cùng công ty; phòng chat người xem được vào; loại thực thể khác cần khóa quyền module của loại tài liệu), ngược lại 404.
+
+**Hạn lưu mặc định (đề xuất theo luật VN, chờ kế toán/pháp chế xác nhận):** chứng từ kế toán, hóa đơn, vận đơn 10 năm; hợp đồng lao động và hồ sơ nhân viên 10 năm sau nghỉ việc; chat và file tạm 2 năm; giấy tờ xe suốt thời gian sở hữu cộng 5 năm; thông báo, quyết định nội bộ vĩnh viễn.
+
+**Lộ trình:** đợt 1 (xong): bảng, đường dẫn, đăng ký, ACL, nhật ký, đính kèm công việc/chat. Đợt 2: nén tổng quát theo `archive_unit` và di chuyển file cũ (`booking_files`, `customs_docs`, `receipts`, `gss_delivery_notes`, `depot`, `gss_docs/orig`), vá ACL các thư mục còn `return True`. Đợt 3: hồ sơ nhân sự và xe (CCCD, GPLX, hợp đồng lao động, đăng ký/đăng kiểm/bảo hiểm có cảnh báo hết hạn). Đợt 4: thông báo, quyết định, chính sách và phiên bản. Đợt 5: mã hóa C3, giao diện nhật ký truy cập, WORM, kiểm toàn vẹn định kỳ, offsite đã thử khôi phục.
+
 ## 7. Giai đoạn
 Trạng thái: GĐ1–GĐ5 xong và đã thử trên stack 8086 (kể cả nén thật và khôi phục B/L demo). Chưa đặt cron nén trên VPS và các hạng mục an ninh nâng cao (xem mục 8 và backlog mục 35).
 

@@ -7,6 +7,7 @@ core/ui.js
 core/number-input.js
 core/time-input.js
 core/clipboard-paste.js
+core/file-preview.js
 core/combobox.js
 core/master-options.js
 core/live-sync.js

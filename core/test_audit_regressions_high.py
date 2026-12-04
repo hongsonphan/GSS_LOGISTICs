@@ -101,10 +101,15 @@ class MediaAccessTests(TestCase):
         self.assertEqual(self._get(boss).status_code, 404)
 
     def test_html_and_svg_are_forced_download(self):
+        from apps.collaboration.models import OfficeTask, TaskAttachment
         os.makedirs(os.path.join(self.root, 'office_tasks'))
+        task = OfficeTask.objects.create(code='T-MEDIA', title='t')  # tệp công việc chỉ mở được khi gắn bản ghi còn hiệu lực
         for name, data in (('x.html', b'<script>1</script>'), ('x.svg', b'<svg onload="1"/>')):
             with open(os.path.join(self.root, 'office_tasks', name), 'wb') as fh:
                 fh.write(data)
+            att = TaskAttachment(task=task, original_name=name, file_size=len(data))
+            att.file.name = f'office_tasks/{name}'
+            att.save()
             res = self._get(self.driver, f'/media/office_tasks/{name}')
             self.assertEqual(res.status_code, 200)
             self.assertTrue(res['Content-Disposition'].startswith('attachment'))

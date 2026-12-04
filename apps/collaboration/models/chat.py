@@ -135,6 +135,10 @@ class ChatAttachment(TimeStampedModel, SoftDeleteModel):
     original_name = models.CharField(max_length=255, verbose_name="Tên tệp gốc")
     file_size = models.PositiveIntegerField(default=0, verbose_name="Dung lượng (bytes)")
     expires_at = models.DateTimeField(null=True, blank=True, verbose_name="Ngày hết hạn lưu trữ")
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name="Người gỡ tệp"
+    )
 
     class Meta:
         verbose_name = "Đính kèm Chat"

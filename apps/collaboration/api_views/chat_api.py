@@ -3,7 +3,7 @@ from rest_framework import views, status, permissions
 from rest_framework.response import Response
 from django.utils import timezone
 from django.core.cache import cache
-from django.db.models import Q, Max
+from django.db.models import Q, Max, Prefetch
 from django.contrib.auth import get_user_model
 from apps.collaboration.models import (
     RoomType, ChatRoom, ChatParticipant, ChatMessage, ChatAttachment
@@ -198,7 +198,7 @@ class ChatMessageListCreateAPIView(views.APIView):
 
         qs = ChatMessage.objects.filter(room=room, is_deleted=False).select_related(
             'sender', 'reply_to', 'reply_to__sender', 'related_task'
-        ).prefetch_related('attachments')
+        ).prefetch_related(Prefetch('attachments', queryset=ChatAttachment.all_objects.select_related('message', 'message__room')))
 
         has_more = False
         if before_id:
@@ -285,14 +285,21 @@ class ChatMessageListCreateAPIView(views.APIView):
         )
         notify_mentions(msg, room, request.user)
 
-        for f in files:
-            ChatAttachment.objects.create(
-                message=msg,
-                file=f,
-                original_name=f.name,
-                file_size=f.size,
-                expires_at=now + timedelta(days=30)
-            )
+        from apps.collaboration.attachments import store_chat_file
+        task_for_name = None
+        if related_task_id:
+            from apps.collaboration.models import OfficeTask
+            task_for_name = OfficeTask.objects.filter(id=related_task_id).first()
+        from apps.collaboration.attachments import AttachmentNameError
+        try:
+            for f in files:
+                att = ChatAttachment(message=msg, original_name=f.name, file_size=f.size, expires_at=now + timedelta(days=30))
+                att.file.name = store_chat_file(room, task_for_name, f, request.user, now)
+                att.save()
+        except AttachmentNameError as exc:
+            if not msg.content:
+                msg.delete()
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         # Cập nhật thời điểm tin nhắn cuối của phòng
         room.last_message_at = now
@@ -317,6 +324,29 @@ class ChatMessageListCreateAPIView(views.APIView):
             context={'request': request, 'max_other_read_id': 0}
         )
         return Response({'success': True, 'data': serializer.data}, status=status.HTTP_201_CREATED)
+
+
+class ChatAttachmentDetailAPIView(views.APIView):
+    """Gỡ tệp/ảnh đính kèm trong tin nhắn (xóa mềm): người gửi trong 24 giờ, chủ nhóm hoặc quản trị lúc nào cũng được."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, room_id, att_id):
+        from apps.collaboration.attachments import can_delete_chat_attachment, soft_delete
+        from apps.collaboration.task_chat import user_can_access_room
+        room = ChatRoom.objects.filter(id=room_id, is_deleted=False).first()
+        if room is None:
+            return Response({'success': False, 'message': 'Phòng chat không tồn tại.'}, status=status.HTTP_404_NOT_FOUND)
+        if not user_can_access_room(request.user, room):
+            return Response({'success': False, 'message': 'Bạn không thuộc phòng chat này.'}, status=status.HTTP_403_FORBIDDEN)
+        att = ChatAttachment.all_objects.select_related('message', 'message__room').filter(id=att_id, message__room=room, is_deleted=False).first()
+        if att is None:
+            return Response({'success': False, 'message': 'Không tìm thấy tệp đính kèm.'}, status=status.HTTP_404_NOT_FOUND)
+        if not can_delete_chat_attachment(request.user, att):
+            return Response({'success': False, 'message': 'Bạn chỉ gỡ được tệp do mình gửi trong 24 giờ (chủ nhóm và quản trị gỡ lúc nào cũng được).'},
+                            status=status.HTTP_403_FORBIDDEN)
+        soft_delete(att, request.user)
+        cache.delete(f"chat_room_{room_id}_latest_msg_id")
+        return Response({'success': True, 'message': 'Đã gỡ tệp đính kèm.'})
 
 
 class ChatMarkReadAPIView(views.APIView):

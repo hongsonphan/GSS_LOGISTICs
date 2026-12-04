@@ -25,6 +25,81 @@ function syncMobileChatViewport() {
 window.syncMobileChatViewport = syncMobileChatViewport;
 
 
+// ---- Tệp đính kèm trong tin nhắn: bấm để xem trước, gỡ (xóa mềm) khi có quyền
+let chatAttachmentCache = {};
+
+function renderChatAttachmentHtml(att, isMe) {
+    chatAttachmentCache[att.id] = att;
+    if (att.is_deleted || !att.file) {
+        return `<div class="flex items-center gap-1.5 text-[10.5px] italic ${isMe ? 'text-teal-100' : 'text-slate-400'}"><i class="ph ph-prohibit"></i> Tệp đã bị gỡ</div>`;
+    }
+    const name = att.original_name || att.file_name || 'Tệp đính kèm';
+    const del = att.can_delete
+        ? `<button type="button" onclick="event.stopPropagation(); deleteChatAttachment(${att.id})" class="absolute top-1 right-1 p-1 rounded-md bg-slate-900/60 hover:bg-rose-600 text-white cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph-bold ph-trash text-xs"></i></button>`
+        : '';
+    if (fileKindOf(name) === 'image') {
+        return `
+            <div class="relative rounded-lg overflow-hidden border ${isMe ? 'border-teal-600/80' : 'border-slate-200'} max-w-[240px]">
+                <button type="button" onclick="openChatAttachmentPreview(${att.id})" class="block w-full cursor-zoom-in" title="Bấm để xem">
+                    <img src="${att.file}" alt="${escapeHtml(name)}" class="w-full max-h-56 object-cover hover:scale-102 transition-transform duration-200 rounded-lg" loading="lazy" />
+                </button>
+                ${del}
+            </div>`;
+    }
+    return `
+        <div class="relative flex items-center gap-1.5 text-[10.5px] ${isMe ? 'text-teal-100 hover:text-white' : 'text-teal-700'}">
+            <button type="button" onclick="openChatAttachmentPreview(${att.id})" class="flex items-center gap-1.5 hover:underline text-left cursor-pointer min-w-0" title="Bấm để xem">
+                <i class="ph-bold ph-paperclip shrink-0"></i> <span class="truncate">${escapeHtml(name)}</span>
+            </button>
+            ${att.can_delete ? `<button type="button" onclick="deleteChatAttachment(${att.id})" class="ml-1 p-0.5 opacity-70 hover:opacity-100 cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph ph-trash text-xs"></i></button>` : ''}
+        </div>`;
+}
+
+function _chatAttachmentItem(att) {
+    return {
+        url: att.file,
+        name: att.original_name || att.file_name,
+        size: att.file_size,
+        canDelete: !!att.can_delete,
+        onDelete: () => deleteChatAttachment(att.id, true)
+    };
+}
+
+function openChatAttachmentPreview(attId) {
+    const open = Object.values(chatAttachmentCache).filter(a => a.file && !a.is_deleted);
+    const idx = open.findIndex(a => a.id === attId);
+    if (idx >= 0) openFilePreview(open.map(_chatAttachmentItem), idx);
+}
+
+async function deleteChatAttachment(attId, confirmed = false) {
+    if (!chatActiveRoomId) return false;
+    if (!confirmed) {
+        const ok = await showConfirmModal({
+            type: 'danger', title: 'Gỡ tệp đính kèm',
+            message: 'Gỡ tệp này khỏi cuộc trò chuyện? Tệp được ẩn với mọi người; bản lưu trong hệ thống không bị xóa.',
+            confirmText: 'Gỡ tệp', icon: 'ph-bold ph-trash text-2xl'
+        });
+        if (!ok) return false;
+    }
+    try {
+        const res = await authFetch(`/api/collaboration/chat/rooms/${chatActiveRoomId}/attachments/${attId}/`, {
+            method: 'DELETE', headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            showToast('success', json.message || 'Đã gỡ tệp đính kèm');
+            if (chatAttachmentCache[attId]) { chatAttachmentCache[attId].is_deleted = true; chatAttachmentCache[attId].file = null; }
+            if (typeof openChatRoom === 'function') openChatRoom(chatActiveRoomId, document.getElementById('chat-header-title')?.textContent || '');
+            return true;
+        }
+        showToast('error', json.message || 'Không gỡ được tệp.');
+    } catch (e) {
+        console.error('Error deleting chat attachment:', e);
+        showToast('error', 'Không gỡ được tệp.');
+    }
+    return false;
+}
+
 function formatChatMessageContent(rawText, isMe) {
     if (!rawText) return '';
     let text = escapeHtml(rawText);
@@ -293,23 +368,7 @@ async function pollChatMessages(isPeriodic = true) {
                         <div class="whitespace-pre-line break-words">${formatChatMessageContent(msg.content, isMe)}</div>
                         ${msg.attachments && msg.attachments.length > 0 ? `
                             <div class="mt-2 space-y-1.5 pt-1.5 border-t ${isMe ? 'border-teal-600' : 'border-slate-100'}">
-                                ${msg.attachments.map(att => {
-                                    const isImg = att.file && /\.(png|jpe?g|gif|webp)$/i.test(att.original_name || att.file);
-                                    if (isImg) {
-                                        return `
-                                            <div class="rounded-lg overflow-hidden border ${isMe ? 'border-teal-600/80' : 'border-slate-200'} max-w-[240px]">
-                                                <a href="${att.file}" target="_blank" rel="noopener noreferrer">
-                                                    <img src="${att.file}" alt="${escapeHtml(att.original_name)}" class="w-full max-h-56 object-cover hover:scale-102 transition-transform duration-200 rounded-lg cursor-pointer" loading="lazy" />
-                                                </a>
-                                            </div>
-                                        `;
-                                    }
-                                    return `
-                                        <a href="${att.file}" target="_blank" download class="flex items-center gap-1.5 text-[10.5px] ${isMe ? 'text-teal-100 hover:text-white' : 'text-teal-700 hover:underline'}">
-                                            <i class="ph-bold ph-paperclip"></i> ${escapeHtml(att.original_name)}
-                                        </a>
-                                    `;
-                                }).join('')}
+                                ${msg.attachments.map(att => renderChatAttachmentHtml(att, isMe)).join('')}
                             </div>
                         ` : ''}
                     </div>

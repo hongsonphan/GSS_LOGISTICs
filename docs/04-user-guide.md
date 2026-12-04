@@ -857,7 +857,9 @@ $$	ext{Thực Lĩnh Net} = 	ext{Lương Ngày Công} + 	ext{Lương Chuyến} + 
 └───────────────────────┘      └───────────────────────┘      └───────────────────────┘
 ```
 
-- **Xem trước file tức thì:** Tệp đính kèm (PDF, Word, Excel, ảnh) được xem trước ngay trên trình duyệt mà không cần tải về máy tính.
+- **Xem trước file tức thì:** Bấm vào tên tệp/ảnh (trong chat và trong công việc) để xem ngay trên trình duyệt: ảnh, PDF, txt/csv. Word, Excel, zip chưa xem trước được, bấm **Tải về**.
+- **Tên tệp tự động:** Tệp đính kèm công việc được đặt tên `Mã việc.[Bước][Số ảnh][Mã chuyến]` (ví dụ `TK.2611.007.101[VC.001.BK.2611.001].png` = bước 1, ảnh 01; tệp chung của công việc là `.001`; mã chuyến trong ngoặc vuông chỉ có khi công việc gắn chuyến xe; tối đa 10 tệp mỗi bước, tệp đã gỡ không tính); chọn ô **Gắn vào** (hoặc bấm kẹp giấy ở bước checklist) để gắn tệp vào đúng bước. Tên gốc vẫn hiện trong danh sách.
+- **Gỡ tệp đính kèm:** Người tải lên gỡ được tệp của mình trong 24 giờ (biểu tượng thùng rác hoặc nút **Gỡ tệp** trong khung xem). Người giao việc, cấp quản lý, chủ nhóm chat và quản trị gỡ được lúc nào cũng được; công việc đã hoàn thành chỉ quản trị. Tệp gỡ chỉ bị ẩn và có ghi nhật ký, bản lưu không bị xóa.
 - **Thảo luận tương tác:** Cán bộ nhân viên có thể gửi bình luận, đặt câu hỏi dưới từng bài viết để ban lãnh đạo giải đáp trực tiếp.
 
 ## C13. Chat nội bộ & Chuông thông báo

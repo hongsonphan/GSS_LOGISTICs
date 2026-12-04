@@ -602,6 +602,7 @@ function renderDrawerChecklists(checklists) {
 
     if (checklists.length === 0) {
         listEl.innerHTML = '<div class="text-xs text-slate-400 italic py-1">Chưa có bước kiểm tra nào</div>';
+        renderTaskAttachTargetOptions([]);
         return;
     }
 
@@ -613,11 +614,33 @@ function renderDrawerChecklists(checklists) {
                     ${escapeHtml(c.title)}
                 </span>
             </label>
-            <button type="button" onclick="deleteChecklistItem(${c.id})" class="text-slate-400 hover:text-rose-600 p-1 transition-colors">
-                <i class="ph ph-trash text-xs"></i>
-            </button>
+            <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" onclick="attachToChecklistItem(${c.id})" class="text-slate-400 hover:text-teal-700 p-1 transition-colors cursor-pointer" title="Đính kèm tệp vào bước này" aria-label="Đính kèm tệp vào bước này">
+                    <i class="ph ph-paperclip text-xs"></i>
+                </button>
+                <button type="button" onclick="deleteChecklistItem(${c.id})" class="text-slate-400 hover:text-rose-600 p-1 transition-colors cursor-pointer" aria-label="Xóa bước">
+                    <i class="ph ph-trash text-xs"></i>
+                </button>
+            </div>
         </div>
     `).join('');
+    renderTaskAttachTargetOptions(checklists);
+}
+
+// Ô chọn "Gắn vào bước": tệp tải lên/dán ảnh sau đó được đặt tên <Mã việc>.<STT bước>_<nn>
+function renderTaskAttachTargetOptions(checklists) {
+    const sel = document.getElementById('task-attach-checklist');
+    if (!sel) return;
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">Chung cho công việc</option>' +
+        (checklists || []).map((c, i) => `<option value="${c.id}">Bước ${String(i + 1).padStart(2, '0')}: ${escapeHtml(c.title).slice(0, 40)}</option>`).join('');
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function attachToChecklistItem(itemId) {
+    const sel = document.getElementById('task-attach-checklist');
+    if (sel) sel.value = String(itemId);
+    document.getElementById('task-upload-file-input')?.click();
 }
 
 async function addChecklistItem() {
@@ -688,17 +711,70 @@ function renderDrawerAttachments(attachments) {
         return;
     }
 
+    taskAttachmentCache = {};
+    attachments.forEach(a => { taskAttachmentCache[a.id] = a; });
     listEl.innerHTML = attachments.map(att => `
-        <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-            <span class="flex items-center gap-1.5 font-medium text-slate-800 truncate">
-                <i class="ph-bold ph-paperclip text-teal-600"></i>
-                ${escapeHtml(att.original_name)}
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+            <button type="button" onclick="openTaskAttachmentPreview(${att.id})" class="flex items-center gap-1.5 font-medium text-slate-800 hover:text-teal-800 min-w-0 text-left cursor-pointer" title="Bấm để xem trước">
+                <i class="ph-bold ${fileKindOf(att.original_name) === 'image' ? 'ph-image' : 'ph-paperclip'} text-teal-600 shrink-0"></i>
+                <span class="truncate">${escapeHtml(att.original_name)}</span>
+                ${att.checklist_stt ? `<span class="px-1.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[10px] font-bold shrink-0">Bước ${String(att.checklist_stt).padStart(2, '0')}</span>` : ''}
+            </button>
+            <span class="flex items-center gap-1 shrink-0">
+                <a href="${att.file}" download="${escapeHtml(att.file_name || att.original_name)}" class="px-2 py-0.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded font-bold text-[11px] transition-colors">Tải</a>
+                ${att.can_delete ? `<button type="button" onclick="deleteTaskAttachment(${att.id})" class="text-slate-400 hover:text-rose-600 p-1 cursor-pointer" title="Gỡ tệp" aria-label="Gỡ tệp"><i class="ph ph-trash text-xs"></i></button>` : ''}
             </span>
-            <a href="${att.file}" target="_blank" download class="px-2 py-0.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded font-bold text-[11px] transition-colors shrink-0">
-                Tải
-            </a>
         </div>
     `).join('');
+}
+
+let taskAttachmentCache = {};
+
+function _taskAttachmentItem(att) {
+    return {
+        url: att.file,
+        name: att.file_name || att.original_name,
+        size: att.file_size,
+        by: att.uploaded_by_name,
+        at: att.created_at ? new Date(att.created_at).toLocaleString('vi-VN') : '',
+        canDelete: !!att.can_delete,
+        onDelete: () => deleteTaskAttachment(att.id, true)
+    };
+}
+
+function openTaskAttachmentPreview(attId) {
+    const all = Object.values(taskAttachmentCache);
+    const idx = all.findIndex(a => a.id === attId);
+    if (idx >= 0) openFilePreview(all.map(_taskAttachmentItem), idx);
+}
+
+async function deleteTaskAttachment(attId, confirmed = false) {
+    if (!currentViewingTaskId) return false;
+    if (!confirmed) {
+        const ok = await showConfirmModal({
+            type: 'danger', title: 'Gỡ tệp đính kèm',
+            message: 'Gỡ tệp này khỏi công việc? Tệp được ẩn và ghi nhật ký; bản lưu trong hệ thống không bị xóa.',
+            confirmText: 'Gỡ tệp', icon: 'ph-bold ph-trash text-2xl'
+        });
+        if (!ok) return false;
+    }
+    try {
+        const res = await authFetch(`/api/collaboration/tasks/${currentViewingTaskId}/attachments/${attId}/`, {
+            method: 'DELETE', headers: getAuthHeaders()
+        });
+        const json = await res.json();
+        if (json.success) {
+            showToast('success', json.message || 'Đã gỡ tệp đính kèm');
+            delete taskAttachmentCache[attId];
+            openTaskDetailDrawer(currentViewingTaskId);
+            return true;
+        }
+        showToast('error', json.message || 'Không gỡ được tệp.');
+    } catch (err) {
+        console.error('Error deleting attachment:', err);
+        showToast('error', 'Không gỡ được tệp.');
+    }
+    return false;
 }
 
 async function uploadTaskAttachment(e) {
@@ -708,6 +784,8 @@ async function uploadTaskAttachment(e) {
     for (let i = 0; i < files.length; i++) {
         formData.append('files', files[i]);
     }
+    const stepSel = document.getElementById('task-attach-checklist');
+    if (stepSel && stepSel.value) formData.append('checklist_id', stepSel.value);
 
     try {
         const headers = getAuthHeaders();
@@ -721,9 +799,14 @@ async function uploadTaskAttachment(e) {
         if (json.success) {
             showToast('success', 'Đã tải tệp lên thành công');
             openTaskDetailDrawer(currentViewingTaskId);
+        } else {
+            showToast('error', json.message || 'Không tải được tệp lên.');
         }
     } catch (err) {
         console.error('Error uploading attachment:', err);
+        showToast('error', 'Không tải được tệp lên.');
+    } finally {
+        if (e.target && 'value' in e.target) e.target.value = '';  // cho phép chọn lại đúng tệp vừa rồi
     }
 }
 

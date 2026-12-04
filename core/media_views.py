@@ -141,6 +141,25 @@ def _trip_file_allowed(user, rel_path):
     return trips.exists()
 
 
+COLLAB_PREFIXES = ("chat_attachments/", "office_tasks/")   # file đính kèm cũ (trước kho chuẩn); file mới nằm trong <MÃ>/COLLAB|OPS/... và đi qua registry
+
+
+def _collab_file_allowed(user, rel_path):
+    """Tệp đính kèm công việc/chat: chỉ mở khi gắn với bản ghi còn hiệu lực thuộc công ty của người xem (manager mặc định
+    đã lọc công ty và ẩn bản ghi đã gỡ); tệp chat còn phải thuộc phòng mà người xem được vào. File mồ côi hoặc đã gỡ bị ẩn."""
+    rel = rel_path.lstrip("/")
+    if not rel.startswith(COLLAB_PREFIXES):
+        return True
+    from apps.collaboration.models import ChatAttachment, TaskAttachment
+    if TaskAttachment.objects.filter(file=rel).exists():
+        return True
+    att = ChatAttachment.objects.select_related("message__room").filter(file=rel).first()
+    if att is None:
+        return False
+    from apps.collaboration.task_chat import user_can_access_room
+    return user_can_access_room(user, att.message.room)
+
+
 @xframe_options_sameorigin
 def safe_media_serve(request, path, document_root=None, show_indexes=False):
     doc_root = str(settings.MEDIA_ROOT)  # luôn lấy theo settings (document_root trong urls chỉ để tương thích)
@@ -152,9 +171,17 @@ def safe_media_serve(request, path, document_root=None, show_indexes=False):
     if not on_disk and not STORE_ROOT_RE.match(path.lstrip("/")):
         raise Http404("Không tìm thấy tệp")
 
+    from apps.documents.paths import is_registry_path
     user = getattr(request, "user", None)
     if user and user.is_authenticated:
-        if not _staff_can_view(user, path) or not _trip_file_allowed(user, path):
+        if is_registry_path(path):
+            # Kho chuẩn (docs/17 §6e): chỉ mở file đã đăng ký, còn hiệu lực và người xem có quyền theo thực thể/loại tài liệu
+            from apps.documents.registry import file_access, log_access
+            sf, doc, ok = file_access(user, path)
+            if not ok:
+                raise Http404("Không tìm thấy tệp")
+            log_access(user, sf, doc, request, 'DOWNLOAD' if request.GET.get("dl") else 'VIEW')
+        elif not _staff_can_view(user, path) or not _trip_file_allowed(user, path) or not _collab_file_allowed(user, path):
             raise Http404("Không tìm thấy tệp")
     elif not _anonymous_can_view(request, path):
         # Trả 404 thay vì 403 để không lộ việc file có tồn tại hay không
