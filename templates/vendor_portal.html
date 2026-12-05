@@ -2305,6 +2305,24 @@
     return html;
   }
 
+  // Chứng từ điều vận đã trả lại: nhà xe/tài xế cần chụp bổ sung (yêu cầu bổ sung đang mở)
+  function buildDocRequestsBannerHtml() {
+    const rows = trackingRows.filter(t => (t.doc_requests || []).length);
+    if (!rows.length) return '';
+    const items = rows.map(t => (t.doc_requests || []).map(r => `
+      <li class="flex flex-wrap items-baseline gap-x-2">
+        <span class="font-mono font-black text-slate-900">${escapeHtml(t.container_number || t.trip_code)}</span>
+        <span class="text-slate-600">${escapeHtml(t.tractor_plate || '')}</span>
+        <span class="font-bold text-rose-800">${escapeHtml(r.type_label)} (${escapeHtml(r.stage_label)})</span>
+        <span class="text-slate-700">— ${escapeHtml(r.reason)}</span>
+      </li>`).join('')).join('');
+    return `<div class="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs">
+      <div class="font-black text-rose-800 mb-1.5"><i class="ph-bold ph-arrow-u-up-left"></i> Điều vận yêu cầu bổ sung chứng từ (${rows.length} xe)</div>
+      <ul class="space-y-1">${items}</ul>
+      <div class="mt-1.5 text-slate-600">Bác tài mở lệnh của xe và chụp lại đúng loại chứng từ để điều vận đối chiếu.</div>
+    </div>`;
+  }
+
   function renderTrackingTab() {
     const total = trackingRows.length;
     const nRun = trackingRows.filter(t => t.step_status && t.step_status !== 'READY' && t.step_status !== 'EMPTY_RETURNED').length;
@@ -2351,6 +2369,8 @@
             `).join('')}
           </div>
         </div>
+
+        ${buildDocRequestsBannerHtml()}
 
         <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
           <div id="vendor-fleet-list" class="overflow-y-auto max-h-[calc(100vh-430px)] min-h-[340px] p-2 pb-14 space-y-2">${buildTrackingListHtml()}</div>

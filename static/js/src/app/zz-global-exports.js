@@ -338,6 +338,14 @@ window.selectDocNode = typeof selectDocNode !== 'undefined' ? selectDocNode : un
 window.downloadDocZip = typeof downloadDocZip !== 'undefined' ? downloadDocZip : undefined;
 window.goDocPage = typeof goDocPage !== 'undefined' ? goDocPage : undefined;
 window.openDocViewer = typeof openDocViewer !== 'undefined' ? openDocViewer : undefined;
+window.openTripDocFromDetail = typeof openTripDocFromDetail !== 'undefined' ? openTripDocFromDetail : undefined;
+window.completeTripDocReviewFromDetail = typeof completeTripDocReviewFromDetail !== 'undefined' ? completeTripDocReviewFromDetail : undefined;
+window.setDocView = typeof setDocView !== 'undefined' ? setDocView : undefined;
+window.openTripDocViewer = typeof openTripDocViewer !== 'undefined' ? openTripDocViewer : undefined;
+window.completeTripDocReview = typeof completeTripDocReview !== 'undefined' ? completeTripDocReview : undefined;
+window.toggleDocColsMenu = typeof toggleDocColsMenu !== 'undefined' ? toggleDocColsMenu : undefined;
+window.setDocCol = typeof setDocCol !== 'undefined' ? setDocCol : undefined;
+window.resetDocCols = typeof resetDocCols !== 'undefined' ? resetDocCols : undefined;
 window.closeDocViewer = typeof closeDocViewer !== 'undefined' ? closeDocViewer : undefined;
 window.stepDocViewer = typeof stepDocViewer !== 'undefined' ? stepDocViewer : undefined;
 window.submitDocReview = typeof submitDocReview !== 'undefined' ? submitDocReview : undefined;

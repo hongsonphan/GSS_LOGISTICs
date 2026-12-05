@@ -1888,11 +1888,14 @@ def vendor_tracking_rows(subcontractor, alloc_id=None):
             qs = qs.filter(vendor_allocation_id=alloc_id)
     trips = list(qs[:200])
     events_map = _trip_events_map([t.id for t in trips])
+    from apps.dispatch import gss_attachments as _att
+    requests_map = _att.requests_map([t.id for t in trips])
     out = []
     for t in trips:
         b = t.booking_order
         out.append({
             'trip_id': t.id,
+            'doc_requests': requests_map.get(t.id, []),
             'trip_code': t.trip_code,
             'alloc_id': t.vendor_allocation_id,
             'line_no': t.vendor_line_no,

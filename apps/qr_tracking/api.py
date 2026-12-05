@@ -15,6 +15,7 @@ from apps.dispatch import gss_messages as msg
 from apps.dispatch import gss_workflow as wf
 from apps.dispatch.api_views.gss import trip_row
 from apps.dispatch.vendor_service import effective_notes
+from apps.documents.models import DocumentType
 from apps.qr_tracking import service as qr
 from core.features import has_feature
 
@@ -70,6 +71,8 @@ class TripQrInfoAPIView(_TokenView):
         notes = effective_notes(trip.booking_order) if trip.booking_order_id else {'destination_notes': '', 'road_restrictions': ''}
         resp = Response({'success': True, 'data': {
             **row, **notes, 'action': wf.available_action(trip), 'counts': att.counts(trip), 'max_files': wf.MAX_FILES_PER_STAGE,
+            'doc_requests': att.requests(trip), 'doc_review': att.review_summary(trip),
+            'stage_doc_types': {st: [{'key': t, 'label': str(DocumentType(t).label), 'required': t == wf.REQUIRED_DOC_TYPE[st]} for t in types] for st, types in wf.STAGE_DOC_TYPES.items()},
             'steps': [{'key': s, 'label': wf.step_labels_for(getattr(trip, 'shipment_type', 'IMPORT')).get(s, wf.STEP_LABELS[s])} for s in wf.STEPS], 'step_label': wf.step_labels_for(getattr(trip, 'shipment_type', 'IMPORT')).get(trip.step_status, wf.STEP_LABELS.get(trip.step_status, trip.get_step_status_display())), 'locked': trip.step_status in LOCKED_FOR_DRIVER,
             'packages': [qr.serialize(p) for p in trip.packages.filter(is_deleted=False)], 'package_summary': qr.summary(trip),
             'staff': bool(request.user and request.user.is_authenticated), **_driver_extras(trip)}})
@@ -97,16 +100,21 @@ class TripQrAttachmentsAPIView(_TokenView):
     def post(self, request, token):
         trip = self.trip(request, token)
         if trip.step_status in LOCKED_FOR_DRIVER:
-            return _err('Chuyến đã kết thúc, không tải thêm chứng từ.', status.HTTP_409_CONFLICT)
+            # Chuyến đã hạ rỗng xong vẫn cho chụp lại ĐÚNG chứng từ điều vận trả lại; chuyến hủy thì không
+            open_reqs = att.requests(trip) if trip.step_status != 'CANCELLED' else []
+            wanted = (str(request.data.get('stage') or ''), str(request.data.get('document_type') or ''))
+            if not any(wanted == (r['stage'], r['type']) for r in open_reqs):
+                return _err('Chuyến đã kết thúc, không tải thêm chứng từ.', status.HTTP_409_CONFLICT)
         try:
             authed = bool(request.user and request.user.is_authenticated)
             docs = att.add_attachments(trip, request.data.get('stage'), request.FILES.getlist('files'), label=_actor(request),
-                                       meta=_capture_meta(request), staff=authed)
+                                       meta=_capture_meta(request), staff=authed, doc_type=request.data.get('document_type'))
         except ValidationError as exc:
             return _err(' '.join(exc.messages))
         qr.log_scan('TRIP', trip.pk, 'UPLOAD', detail=f'{len(docs)} file', actor_label='tài xế qua QR', ip=_ip(request))
         return Response({'success': True, 'message': f'Đã tải lên {len(docs)} file.', 'counts': att.counts(trip),
-                         'action': wf.available_action(trip)}, status=status.HTTP_201_CREATED)
+                         'action': wf.available_action(trip), 'doc_requests': att.requests(trip), 'doc_review': att.review_summary(trip)},
+                        status=status.HTTP_201_CREATED)
 
 
 class PackageQrScanAPIView(_TokenView):

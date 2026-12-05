@@ -79,6 +79,23 @@ class ReviewAPI(APIView):
         return _ok(message='Đã duyệt chứng từ.' if action == 'approve' else 'Đã trả lại chứng từ.')
 
 
+class TripCompleteReviewAPI(APIView):
+    """POST: hoàn tất đối chiếu chứng từ của một chuyến (duyệt hết file đang chờ). Quyền Duyệt."""
+    permission_classes = [DocPerm]
+    access_actions = {'POST': 'approve'}
+
+    def post(self, request, trip_code):
+        from apps.dispatch.api_views._common import get_trip_by_code_or_hash
+        trip = get_trip_by_code_or_hash(trip_code)
+        if not trip:
+            return _err('Không tìm thấy chuyến xe.', status.HTTP_404_NOT_FOUND)
+        try:
+            docs = svc.complete_review(request.user, trip)
+        except ValidationError as exc:
+            return _err(' '.join(exc.messages))
+        return _ok(message=f'Đã hoàn tất đối chiếu: duyệt {len(docs)} chứng từ.')
+
+
 class ZipAPI(APIView):
     """GET ?bl= hoặc ?cont=: tải zip chứng từ (cây Tháng/B/L/Cont, tên chuẩn). Quyền Xuất."""
     permission_classes = [DocPerm]

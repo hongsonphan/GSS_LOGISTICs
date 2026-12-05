@@ -22,6 +22,56 @@ const STEP_STYLE_MAP = {
 };
 
 // --- 3. XEM CHI TIẾT CHUYẾN XE & BẢNG KÊ CHI PHÍ GSS ---
+// Khung "Chứng từ" của chuyến: hình thu nhỏ + trạng thái đối chiếu; bấm để duyệt ngay tại màn hình theo dõi
+function renderTripDocsPanel(trip) {
+    const box = document.getElementById('detail-documents');
+    if (!box) return;
+    const rows = trip.doc_rows || [];
+    const rv = trip.doc_review || {};
+    const bar = document.getElementById('detail-docs-review-bar');
+    if (bar) {
+        const parts = [];
+        if (rv.pending) parts.push(`<span class="text-amber-700 font-bold">Chờ đối chiếu: ${rv.pending}</span>`);
+        if (rv.verified) parts.push(`<span class="text-emerald-700 font-bold">Đã duyệt: ${rv.verified}</span>`);
+        if (rv.rejected) parts.push(`<span class="text-rose-700 font-bold">Cần bổ sung: ${rv.rejected}</span>`);
+        const canFinish = rv.pending > 0 && !(rv.requests || []).length;
+        bar.innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div class="flex items-center gap-3 flex-wrap">${parts.join('<span class="text-slate-300">·</span>') || '<span class="text-slate-400">Chưa có chứng từ</span>'}</div>
+            <button type="button" data-access="documents:approve" ${canFinish ? '' : 'disabled'} onclick="completeTripDocReviewFromDetail()" title="${canFinish ? 'Duyệt hết chứng từ đang chờ của chuyến' : ((rv.requests || []).length ? 'Còn chứng từ bị trả lại chưa được bổ sung' : 'Không có chứng từ nào đang chờ')}" class="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer btn-keep-solid"><i class="ph-bold ph-check-circle"></i>Hoàn tất đối chiếu</button>
+        </div>
+        ${(rv.requests || []).length ? `<div class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"><b>Đang chờ tài xế/nhà xe bổ sung:</b> ${(rv.requests || []).map(r => escapeHtml(r.type_label + ' (' + r.stage_label + ') — ' + r.reason)).join('; ')}</div>` : ''}`;
+    }
+    if (!rows.length) {
+        box.innerHTML = '<div class="py-4 text-center text-slate-400 text-xs italic"><i class="ph ph-file-dashed text-xl text-slate-300 block mb-1"></i>Chưa có chứng từ đính kèm cho chuyến xe này.</div>';
+        return;
+    }
+    box.innerHTML = rows.map((r, i) => {
+        const ui = (typeof DOC_REVIEW_UI !== 'undefined' && DOC_REVIEW_UI[r.review]) || { text: '', cls: 'text-slate-500', icon: 'ph-circle' };
+        const thumb = (typeof docThumb === 'function') ? docThumb(r, 'w-full h-full', 'text-lg') : '<i class="ph-bold ph-file-text text-teal-600"></i>';
+        return `<button type="button" onclick="openTripDocFromDetail(${i})" class="w-full text-left flex items-center p-2.5 border border-slate-200 rounded-xl bg-white hover:bg-teal-50/40 transition-colors cursor-pointer" title="Bấm để xem ảnh và duyệt">
+            <div class="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center mr-3 shrink-0 overflow-hidden">${thumb}</div>
+            <div class="flex-1 min-w-0 pr-2">
+                <div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-black uppercase px-1.5 rounded bg-slate-200 text-slate-700 font-heading">${escapeHtml(r.stage_label || 'Khác')}</span><span class="text-[13px] font-bold text-slate-900 truncate">${escapeHtml(r.type_label)}</span></div>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-mono truncate">${escapeHtml(docFormatTime(r.at))} · ${escapeHtml(r.by || '')}</p>
+                ${r.reject_reason && r.review === 'rejected' ? `<p class="text-[11px] text-rose-700 mt-0.5 truncate">Lý do: ${escapeHtml(r.reject_reason)}</p>` : ''}
+            </div>
+            <span class="text-[11px] font-bold whitespace-nowrap ${ui.cls}"><i class="ph-bold ${ui.icon}"></i> ${escapeHtml(ui.text)}</span>
+        </button>`;
+    }).join('');
+}
+
+function openTripDocFromDetail(idx) {
+    const ctx = window.__tripDetailDocs;
+    if (!ctx || idx < 0 || !ctx.rows[idx]) return;
+    openTripDocViewer(ctx.rows, idx, () => viewTripDetail(ctx.code, false));
+}
+
+function completeTripDocReviewFromDetail() {
+    const ctx = window.__tripDetailDocs;
+    if (!ctx) return;
+    completeTripDocReview(ctx.code, () => viewTripDetail(ctx.code, false));
+}
+
 async function viewTripDetail(tripCode, updateHistory = true) {
     currentActiveTripCode = tripCode;
     try {
@@ -35,6 +85,7 @@ async function viewTripDetail(tripCode, updateHistory = true) {
             throw new Error(errorMsg);
         }
         const trip = await res.json();
+        window.__tripDetailDocs = { code: trip.id, rows: trip.doc_rows || [] };
         currentActiveTripData = trip;
         const tripHash = trip.hashid || trip.id;
         currentActiveTripCode = trip.id; // Luôn dùng trip_code gốc cho các API con
@@ -492,9 +543,9 @@ async function viewTripDetail(tripCode, updateHistory = true) {
                         const validDocs = item.docs.filter(doc => (typeof doc === 'object' && doc.url && doc.url.trim() !== ''));
                         if (validDocs.length > 0) {
                             const formattedDocs = validDocs.map(doc => {
-                                const docName = doc.name || 'Chứng từ';
-                                const docUrl = doc.url;
-                                return `<a href="${docUrl}" target="_blank" rel="noopener noreferrer" class="text-teal-700 hover:text-teal-900 font-semibold underline underline-offset-2 inline-flex items-center gap-0.5 transition-colors" title="Bấm xem tài liệu / ảnh gốc"><i class="ph ph-file-text text-xs text-teal-600"></i><span>${docName}</span><i class="ph-bold ph-arrow-square-out text-[9px] text-teal-500"></i></a>`;
+                                const ui = (typeof DOC_REVIEW_UI !== 'undefined' && DOC_REVIEW_UI[doc.review]) || { text: '', cls: 'text-slate-500', icon: 'ph-circle' };
+                                const idx = (trip.doc_rows || []).findIndex(r => r.doc_id === doc.doc_id);
+                                return `<button type="button" onclick="openTripDocFromDetail(${idx})" class="font-semibold underline underline-offset-2 inline-flex items-center gap-1 cursor-pointer text-teal-700 hover:text-teal-900" title="Bấm để xem ảnh và duyệt"><i class="ph ph-file-text text-xs"></i><span>${escapeHtml(doc.name || 'Chứng từ')}</span><span class="${ui.cls} no-underline"><i class="ph-bold ${ui.icon} text-[10px]"></i> ${escapeHtml(ui.text)}</span></button>`;
                             }).join('<span class="text-slate-300 mx-1.5 font-normal">;</span>');
                             docsHtml = formattedDocs;
                         }
@@ -552,86 +603,8 @@ async function viewTripDetail(tripCode, updateHistory = true) {
             }
         }
 
-        // --- RENDER DANH SÁCH CHỨNG TỪ GỐC & HÓA ĐƠN ĐIỆN TỬ ---
-        const docContainer = document.getElementById('detail-documents');
-        if (docContainer) {
-            docContainer.innerHTML = '';
-            const docList = trip.documents || [];
-            if (docList.length === 0) {
-                docContainer.innerHTML = `
-                    <div class="py-4 text-center text-slate-400 text-xs italic md:col-span-2">
-                        <i class="ph ph-file-dashed text-xl text-slate-300 block mb-1"></i>
-                        Chưa có chứng từ đính kèm cho chuyến xe này.
-                    </div>
-                `;
-            } else {
-                docList.forEach(doc => {
-                    // Xác định icon, màu sắc và danh mục chứng từ
-                    let iconClass = 'ph-bold ph-file-text text-teal-600';
-                    let iconBg = 'bg-teal-50 border-teal-200';
-                    let tagLabel = doc.type_label || 'Chứng từ';
-
-                    if (doc.type === 'BOOKING_NOTE') {
-                        iconClass = 'ph-bold ph-file-pdf text-rose-600';
-                        iconBg = 'bg-rose-50 border-rose-200';
-                        tagLabel = 'Lệnh Booking / Cấp Rỗng';
-                    } else if (doc.type === 'EIR_PICKUP') {
-                        iconClass = 'ph-bold ph-truck text-blue-600';
-                        iconBg = 'bg-blue-50 border-blue-200';
-                        tagLabel = 'Phiếu EIR Lấy Cont';
-                    } else if (doc.type === 'EIR_DROPOFF') {
-                        iconClass = 'ph-bold ph-arrow-down-left text-indigo-600';
-                        iconBg = 'bg-indigo-50 border-indigo-200';
-                        tagLabel = 'Phiếu EIR Hạ Cont';
-                    } else if (doc.type === 'POD') {
-                        iconClass = 'ph-bold ph-signature text-emerald-600';
-                        iconBg = 'bg-emerald-50 border-emerald-200';
-                        tagLabel = 'Biên bản POD';
-                    } else if (doc.type === 'INVOICE') {
-                        iconClass = 'ph-bold ph-receipt text-amber-600';
-                        iconBg = 'bg-amber-50 border-amber-200';
-                        tagLabel = 'Hóa đơn / Biên nhận';
-                    } else if (doc.type === 'WEIGHT_TICKET') {
-                        iconClass = 'ph-bold ph-scales text-purple-600';
-                        iconBg = 'bg-purple-50 border-purple-200';
-                        tagLabel = 'Phiếu cân';
-                    } else if (doc.type === 'CONTAINER_CHECK') {
-                        iconClass = 'ph-bold ph-shield-check text-cyan-600';
-                        iconBg = 'bg-cyan-50 border-cyan-200';
-                        tagLabel = 'Giám định vỏ cont';
-                    }
-
-                    docContainer.innerHTML += `
-                        <div class="flex items-center p-3 border border-slate-200 rounded-xl bg-slate-50/70 hover:bg-slate-100/90 transition-all shadow-2xs">
-                            <div class="w-10 h-10 rounded-lg ${iconBg} border flex items-center justify-center mr-3 shrink-0">
-                                <i class="${iconClass} text-xl"></i>
-                            </div>
-                            <div class="flex-1 min-w-0 pr-2">
-                                <div class="flex items-center space-x-1.5 flex-wrap gap-y-0.5">
-                                    <span class="text-[10px] font-black uppercase px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-heading">${tagLabel}</span>
-                                    <p class="text-[13px] font-bold text-slate-900 truncate" title="${doc.name}">${doc.name}</p>
-                                </div>
-                                <p class="text-[11px] font-medium text-slate-600 truncate mt-0.5">${doc.details}</p>
-                                <p class="text-[10px] text-slate-400 mt-0.5 flex items-center font-mono">
-                                    <i class="ph ph-clock mr-1 text-[10px]"></i>${doc.time}
-                                </p>
-                            </div>
-                            <div class="flex items-center space-x-1.5 shrink-0 ml-2">
-                                <span class="text-[10px] px-2 py-0.5 ${doc.is_verified ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300'} border rounded-md font-bold font-heading">
-                                    ${doc.is_verified ? 'Đã Nghiệm Thu' : 'Chờ Đối Chiếu'}
-                                </span>
-                                ${doc.file_url ? `
-                                    <a href="${doc.file_url}" target="_blank" rel="noopener noreferrer" 
-                                       class="px-2 py-0.5 text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-100 flex items-center gap-1 transition-colors" title="Xem / Tải chứng từ">
-                                        <i class="ph-bold ph-eye"></i> Xem
-                                    </a>
-                                ` : ''}
-                            </div>
-                        </div>
-                    `;
-                });
-            }
-        }
+        // --- RENDER CHỨNG TỪ CỦA CHUYẾN: bấm vào dòng để mở trang xem + duyệt/trả lại ---
+        renderTripDocsPanel(trip);
 
     } catch (err) {
         console.error('Error fetching trip detail:', err);

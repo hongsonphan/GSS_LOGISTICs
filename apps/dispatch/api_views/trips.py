@@ -813,6 +813,11 @@ class TripDetailAPIView(APIView):
             for doc in documents
         ]
 
+        from apps.dispatch import gss_attachments as _att
+        from apps.documents.service import row as _doc_row
+        doc_rows = [_doc_row(doc) for doc in documents if doc.file_path]
+        doc_review = {**_att.review_summary(trip), 'requests': _att.requests(trip)}
+
         customer_name = trip.customer.name if trip.customer else 'Khách Hàng Chung'
         driver_name = trip.assigned_driver_name
         driver_phone = trip.assigned_driver_phone
@@ -967,6 +972,8 @@ class TripDetailAPIView(APIView):
             'expenses': expenses_data,
             'cost_sheet': cost_sheet,
             'documents': documents_data,
+            'doc_rows': doc_rows,
+            'doc_review': doc_review,
             'is_expenses_settled': trip.is_expenses_settled,
             'settled_at': timezone.localtime(trip.settled_at).strftime('%H:%M %d/%m/%Y') if trip.settled_at else '',
             'settled_by': (trip.settled_by.nickname or trip.settled_by.full_name) if trip.settled_by else '',

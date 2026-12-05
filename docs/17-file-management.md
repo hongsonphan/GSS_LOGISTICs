@@ -69,6 +69,17 @@ Các chỗ đang ghi/đọc: `apps/dispatch/api_views/driver.py`, `trip_document
 ## 6. Màn hình
 Cây thư mục trái, lưới ảnh phải; thanh lọc (khách, nhà xe, tài xế, loại, chặng, ngày, trạng thái duyệt); KPI (số file, dung lượng, chặng thiếu chứng từ); modal xem ảnh (GPS, giờ chụp, Duyệt/Trả lại kèm lý do); nút tải zip theo B/L hoặc cont. Theo `docs/10-ui-ux-guidelines.md`.
 
+## 6a. Luồng chứng từ: đính kèm → đối chiếu → bổ sung → lưu trữ (05/12/2026)
+**Trạng thái một chứng từ:** *Chờ đối chiếu* (mới tải) → *Đã duyệt* | *Cần bổ sung* (điều vận trả lại kèm lý do) → khi tài xế/nhà xe chụp lại đúng chặng + loại thì bản bị trả thành *Đã thay thế* (`TripDocument.is_superseded`).
+
+1. **Đính kèm (một đường tải duy nhất: `gss_attachments.add_attachments`).** Tài xế (QR), nhà xe và điều vận cùng đi qua hàm này; đường cũ `POST /api/trips/<mã>/documents/` chỉ còn là lớp bọc, bắt buộc có hình. Loại chứng từ do người tải chọn theo chặng (`gss_workflow.STAGE_DOC_TYPES`): Nhận = EIR lấy cont (bắt buộc), Seal, Ảnh vỏ cont, Phiếu cân; Giao = POD (bắt buộc), Seal, Phiếu cân, Sự cố; Hạ rỗng = EIR hạ cont (bắt buộc), Ảnh vỏ cont, Sự cố. Hóa đơn và file booking chỉ do văn phòng tải. Mỗi chặng tối đa 10 file.
+2. **Kiểm tra thiếu.** Chuyển bước Lên xe / Giao xong / Hạ rỗng chỉ qua được khi có ít nhất 1 file đúng loại bắt buộc của chặng và chưa bị trả lại (`gss_workflow.stage_file_count`). Nút "Thiếu chứng từ" và chốt đối soát cước dùng cùng quy tắc; chứng từ bị trả lại hiện là "Bị trả lại, chờ bổ sung".
+3. **Đối chiếu và duyệt.** Điều vận bấm vào hình ngay ở trang chi tiết chuyến (hoặc ở tab Chứng từ) để **Duyệt** / **Trả lại** (lý do ≥ 5 ký tự). Khi đã đối chiếu xong bấm **Hoàn tất đối chiếu** (`POST /api/documents/trips/<mã>/complete-review/`, quyền Duyệt): duyệt hết file đang chờ; chặn khi còn yêu cầu bổ sung chưa được đáp ứng hoặc chặng đã qua mà thiếu chứng từ bắt buộc; ghi nhật ký `DOCS_REVIEW_DONE`.
+4. **Phản hồi.** Chứng từ bị trả lại là *yêu cầu bổ sung đang mở*: hiện trên trang QR của tài xế (kèm nút chụp lại đúng loại, kể cả khi chuyến đã Hạ rỗng) và ở cổng nhà xe (khung đỏ "Điều vận yêu cầu bổ sung chứng từ"). Dữ liệu: `doc_requests` trong `/api/qr/t/<token>/` và `/api/vendor/portal/tracking/`.
+5. **Lưu trữ.** Như mục 5 (nén theo B/L sau n tháng); việc duyệt không chặn nén.
+
+Migration `documents.0006`: thêm `is_superseded`; chứng từ cũ (loại EIR lấy / POD / EIR hạ, chưa có chặng, tự "Đã duyệt") được gán chặng theo loại và đưa về *Chờ đối chiếu*.
+
 ## 6b. API (GĐ2, đã có)
 Quyền phân hệ `documents` (Xem / Duyệt / Xuất / Sửa), mặc định: Admin, Giám đốc đủ quyền; Điều vận Xem + Duyệt + Xuất; Kế toán Xem + Xuất; Phụ tá điều vận không Duyệt; tài xế không có quyền.
 
@@ -79,6 +90,7 @@ Quyền phân hệ `documents` (Xem / Duyệt / Xuất / Sửa), mặc định: 
 | `/api/documents/summary/` | GET | Xem | KPI: số file, dung lượng, chờ duyệt, bị trả lại, chặng thiếu chứng từ |
 | `/api/documents/missing/` | GET | Xem | Chuyến đã qua bước cần chứng từ nhưng chặng chưa có file (theo `gss_workflow`) |
 | `/api/documents/files/<public_id>/review/` | POST | Duyệt | `{action: approve\|reject, reason}`; trả lại bắt buộc lý do ≥ 5 ký tự |
+| `/api/documents/trips/<mã chuyến>/complete-review/` | POST | Duyệt | Hoàn tất đối chiếu: duyệt hết file đang chờ của chuyến (xem 6a) |
 | `/api/documents/zip/?bl=&cont=` | GET | Xuất | Zip theo B/L hoặc cont (cây Tháng/B/L/Cont, tên chuẩn) |
 | `/api/documents/settings/` | GET, PUT | Xem / Sửa | `archive_enabled`, `archive_after_months` (1–120, mặc định 6) |
 

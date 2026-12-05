@@ -77,9 +77,30 @@ def step_labels_for(shipment_type):
         }
 
 
-def stage_file_count(trip, stage):
+# Loại chứng từ BẮT BUỘC của mỗi chặng (qua được bước khi có ít nhất 1 file loại này, chưa bị trả lại)
+REQUIRED_DOC_TYPE = {'PICKUP': 'EIR_PICKUP', 'DELIVERY': 'POD', 'EMPTY_RETURN': 'EIR_DROPOFF'}
+# Loại tài xế được chọn ở mỗi chặng (loại đầu tiên là loại bắt buộc); hóa đơn và file booking chỉ do văn phòng tải
+STAGE_DOC_TYPES = {
+    'PICKUP': ['EIR_PICKUP', 'SEAL_IMAGE', 'CONTAINER_CHECK', 'WEIGHT_TICKET'],
+    'DELIVERY': ['POD', 'SEAL_IMAGE', 'WEIGHT_TICKET', 'INCIDENT_PHOTO'],
+    'EMPTY_RETURN': ['EIR_DROPOFF', 'CONTAINER_CHECK', 'INCIDENT_PHOTO'],
+}
+
+
+def stage_total_count(trip, stage):
+    """Tổng file của chặng (mọi loại, kể cả bị trả lại): dùng cho giới hạn tối đa mỗi chặng."""
     from apps.documents.models import TripDocument
     return TripDocument.objects.filter(trip=trip, workflow_stage=stage, is_deleted=False).exclude(file_path='').count()
+
+
+def stage_file_count(trip, stage):
+    """Số file ĐẠT YÊU CẦU của chặng: đúng loại bắt buộc và không bị trả lại (bị trả lại thì phải bổ sung)."""
+    from apps.documents.models import TripDocument
+    qs = TripDocument.objects.filter(trip=trip, workflow_stage=stage, is_deleted=False, reject_reason='').exclude(file_path='')
+    required = REQUIRED_DOC_TYPE.get(stage)
+    if required:
+        qs = qs.filter(document_type=required)
+    return qs.count()
 
 
 def next_step(current):

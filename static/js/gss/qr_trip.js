@@ -78,7 +78,8 @@
     s.steps.forEach(function (st, i) { steps.append(el('span', i < idx ? 'done' : i === idx ? 'cur' : '', st.label)); });
     var prog = el('section', 'card'); prog.append(el('h2', null, 'Tiến độ'), steps); frag.append(prog);
 
-    // 4. Hành động chính
+    // 4. Yêu cầu bổ sung / trạng thái chứng từ, rồi hành động chính
+    var rc = requestsCard(); if (rc) frag.append(rc);
     if (s.locked) {
       frag.append(el('div', 'card center b', s.step === 'CANCELLED' ? 'Chuyến đã hủy.' : 'Chuyến đã hoàn tất. Cảm ơn anh/chị!'));
     } else if (s.action) frag.append(actionCard(s.action));
@@ -130,6 +131,72 @@
     });
   }
 
+  // Nút chụp chứng từ theo (chặng, loại): tải đúng loại vào đúng chặng, rồi làm mới trạng thái
+  function typeButtons(stage) {
+    return ((state.stage_doc_types || {})[stage] || []).map(function (t) {
+      return { key: t.key, label: '📷 Chụp ' + t.label + (t.required ? ' (Bắt buộc)' : '') };
+    });
+  }
+
+  function docButton(stage, docItem) {
+    var docBtn = el('button', 'btn sec', docItem.label);
+    docBtn.type = 'button';
+    docBtn.style.textAlign = 'left';
+    docBtn.style.padding = '10px 14px';
+    docBtn.style.fontSize = '13px';
+    var fileInp = el('input');
+    fileInp.type = 'file';
+    fileInp.accept = 'image/*';
+    fileInp.setAttribute('capture', 'environment');
+    fileInp.className = 'hidden';
+    fileInp.onchange = function () {
+      var rawFiles = Array.from(fileInp.files || []);
+      if (!rawFiles.length) return;
+      docBtn.disabled = true;
+      docBtn.textContent = 'Đang xử lý & tối ưu ảnh…';
+      Promise.all(rawFiles.map(compressImageFile)).then(function (files) {
+        var fd = stamp(new FormData(), state.staff ? 'staff_upload' : 'camera');
+        fd.append('stage', stage);
+        fd.append('document_type', docItem.key);
+        files.forEach(function (f) { fd.append('files', f, f.name); });
+        docBtn.textContent = 'Đang tải ảnh lên…';
+        return G.api('/api/qr/t/' + encodeURIComponent(token) + '/attachments/', { method: 'POST', body: fd });
+      }).then(function (j) {
+        state.counts = j.counts || state.counts; state.action = j.action; state.doc_requests = j.doc_requests || []; state.doc_review = j.doc_review || state.doc_review;
+        G.toast('Đã tải lên ' + docItem.label.replace('📷 Chụp ', ''), 'ok'); load();
+      }).catch(function (e) {
+        G.toast(e.message || 'Lỗi tải ảnh', 'bad');
+        docBtn.disabled = false;
+        docBtn.textContent = docItem.label;
+      });
+    };
+    docBtn.onclick = function () { fileInp.click(); };
+    return [docBtn, fileInp];
+  }
+
+  // Điều vận trả lại chứng từ: hiện lý do + nút chụp lại đúng loại, đúng chặng
+  function requestsCard() {
+    var reqs = state.doc_requests || [], rv = state.doc_review || {};
+    if (!reqs.length && !(rv.pending || rv.verified)) return null;
+    var card = el('section', 'card stack');
+    if (reqs.length) {
+      card.append(el('h2', null, 'Điều vận yêu cầu bổ sung chứng từ'));
+      reqs.forEach(function (r) {
+        var box = el('div', 'note');
+        box.append(el('b', null, r.type_label + ' (' + r.stage_label + ')'), document.createTextNode(' — ' + r.reason));
+        card.append(box);
+        docButton(r.stage, { key: r.type, label: '📷 Chụp lại ' + r.type_label }).forEach(function (n) { card.append(n); });
+      });
+    } else {
+      card.append(el('h2', null, 'Chứng từ đã gửi'));
+    }
+    var line = [];
+    if (rv.pending) line.push('chờ đối chiếu ' + rv.pending);
+    if (rv.verified) line.push('đã duyệt ' + rv.verified);
+    if (line.length) card.append(el('div', 'small mut', 'Trạng thái: ' + line.join(' · ')));
+    return card;
+  }
+
   function actionCard(a) {
     var card = el('section', 'card stack'), fields = {};
     card.append(el('h2', null, 'Bước tiếp theo: ' + a.label));
@@ -138,19 +205,8 @@
       l.htmlFor = i.id = 'f-cont'; w.append(l, i); card.append(w); fields.container_number = i;
     }
     if (a.needs_files) {
-      var stageDocs = {
-        PICKUP: [
-          { key: 'EIR', label: '📷 Chụp EIR Nhận Cont (Bắt buộc)' },
-          { key: 'SEAL', label: '📷 Chụp Ảnh Số Seal Cont (Bắt buộc)' }
-        ],
-        DELIVERY: [
-          { key: 'POD', label: '📷 Chụp Biên Bản Giao Hàng / POD Có Chữ Ký (Bắt buộc)' }
-        ],
-        EMPTY_RETURN: [
-          { key: 'EIR', label: '📷 Chụp EIR Hạ Rỗng / Hạ Cont (Bắt buộc)' }
-        ]
-      };
-      var docs = stageDocs[a.stage] || [{ key: 'DOC', label: '📷 Chụp Chứng Từ Bắt Buộc' }];
+      // Loại chứng từ của chặng do máy chủ cấp (loại đầu = bắt buộc); chọn loại nào thì lưu đúng loại + đúng chặng
+      var docs = typeButtons(a.stage);
       var stageTitle = { PICKUP: 'Nhận cont / hàng', DELIVERY: 'Giao hàng tại kho', EMPTY_RETURN: 'Hạ rỗng / hạ bãi' }[a.stage] || '';
       var box = el('div', 'stack');
       box.style.background = '#f8fafc';
@@ -162,40 +218,7 @@
       box.append(el('div', 'small ' + (count > 0 ? 'okmsg' : 'err'), count > 0 ? ('✓ Đã tải ' + count + ' chứng từ hợp lệ') : '⚠ Bác tài cần chụp chứng từ để mở nút xác nhận bước'));
 
       var btnGrid = el('div', 'stack');
-      docs.forEach(function (docItem) {
-        var docBtn = el('button', 'btn sec', docItem.label);
-        docBtn.type = 'button';
-        docBtn.style.textAlign = 'left';
-        docBtn.style.padding = '10px 14px';
-        docBtn.style.fontSize = '13px';
-        var fileInp = el('input');
-        fileInp.type = 'file';
-        fileInp.accept = 'image/*';
-        fileInp.setAttribute('capture', 'environment');
-        fileInp.className = 'hidden';
-        fileInp.onchange = function () {
-          var rawFiles = Array.from(fileInp.files || []);
-          if (!rawFiles.length) return;
-          docBtn.disabled = true;
-          docBtn.textContent = 'Đang xử lý & tối ưu ảnh…';
-          Promise.all(rawFiles.map(compressImageFile)).then(function (files) {
-            var fd = stamp(new FormData(), state.staff ? 'staff_upload' : 'camera');
-            fd.append('stage', a.stage);
-            fd.append('document_type', docItem.key);
-            files.forEach(function (f) { fd.append('files', f, f.name); });
-            docBtn.textContent = 'Đang tải ảnh lên…';
-            return G.api('/api/qr/t/' + encodeURIComponent(token) + '/attachments/', { method: 'POST', body: fd });
-          }).then(function (j) {
-            state.counts = j.counts; state.action = j.action; G.toast('Đã tải lên ' + docItem.label, 'ok'); render();
-          }).catch(function (e) {
-            G.toast(e.message || 'Lỗi tải ảnh', 'bad');
-            docBtn.disabled = false;
-            docBtn.textContent = docItem.label;
-          });
-        };
-        docBtn.onclick = function () { fileInp.click(); };
-        btnGrid.append(docBtn, fileInp);
-      });
+      docs.forEach(function (docItem) { docButton(a.stage, docItem).forEach(function (n) { btnGrid.append(n); }); });
       box.append(btnGrid);
       card.append(box);
     }

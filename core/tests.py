@@ -1871,8 +1871,9 @@ class GssLogisticsCoreTestCase(TestCase):
         self.assertEqual(milestones[5]['time'], '')
 
 
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
     def test_touchpad_esignature_submission(self):
-        """Kiểm thử tài xế tải lên chữ ký cảm ứng điện tử E-Signature chuyển trạng thái DELIVERED."""
+        """Tài xế tải ảnh chữ ký/POD: vào chặng Giao ở trạng thái Chờ đối chiếu; không tự đổi trạng thái chuyến (chỉ gss_workflow đổi bước)."""
         from django.core.files.uploadedfile import SimpleUploadedFile
         from apps.documents.models import DocumentType
 
@@ -1907,8 +1908,9 @@ class GssLogisticsCoreTestCase(TestCase):
         self.assertTrue(res.json().get('success'))
 
         trip.refresh_from_db()
-        self.assertEqual(trip.status, TripStatus.DELIVERED)
-        self.assertTrue(trip.documents.filter(document_type=DocumentType.POD).exists())
+        self.assertEqual(trip.status, TripStatus.UNLOADING)
+        pod = trip.documents.get(document_type=DocumentType.POD)
+        self.assertEqual((pod.workflow_stage, pod.is_verified), ('DELIVERY', False))
 
     def test_reports_10_and_11_advances_and_expenses(self):
         """

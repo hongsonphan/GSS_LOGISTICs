@@ -244,6 +244,8 @@ class TripDocument(TimeStampedModel, SoftDeleteModel):
     # Kho file (docs/17): file vật lý; TripDocument giữ vai bản ghi gắn file vào chuyến/chặng + duyệt + OCR
     stored_file = models.ForeignKey('documents.StoredFile', null=True, blank=True, on_delete=models.PROTECT, related_name='links')
     reject_reason = models.CharField(max_length=255, blank=True, default='')
+    # Bị trả lại rồi đã có file bổ sung thay thế (cùng chuyến, chặng, loại): không còn là "yêu cầu bổ sung" đang mở
+    is_superseded = models.BooleanField(default=False)
     # GSS: chứng từ theo chặng (tối đa 10 file / chặng / chuyến)
     workflow_stage = models.CharField(max_length=14, blank=True, default='', db_index=True,
                                       choices=[('PICKUP', 'Nhận cont/hàng'), ('DELIVERY', 'Giao hàng'), ('EMPTY_RETURN', 'Hạ rỗng')])

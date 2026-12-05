@@ -5,12 +5,81 @@ from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 
-from apps.dispatch.gss_workflow import MAX_FILES_PER_STAGE, STAGE_LABELS, stage_file_count
+from apps.dispatch.gss_workflow import MAX_FILES_PER_STAGE, REQUIRED_DOC_TYPE, STAGE_DOC_TYPES, STAGE_LABELS, stage_file_count, stage_total_count
 from apps.dispatch.models import DispatchTrip
 from apps.documents.models import DocumentType, TripDocument
 from core.validators import optimize_and_resize_image, sanitize_filename, validate_uploaded_document
 
 STAGE_DOC_TYPE = {'PICKUP': DocumentType.EIR_PICKUP, 'DELIVERY': DocumentType.POD, 'EMPTY_RETURN': DocumentType.EIR_DROPOFF}
+# Từ khóa ngắn trên màn hình tài xế → loại chứng từ ('EIR' = loại bắt buộc của chặng)
+DRIVER_KEYS = {'EIR': None, 'DOC': None, 'POD': 'POD', 'SEAL': 'SEAL_IMAGE', 'SEAL_IMAGE': 'SEAL_IMAGE'}
+
+
+def resolve_doc_type(stage, key):
+    """Loại chứng từ hợp lệ của chặng; để trống / 'EIR' / 'DOC' = loại bắt buộc của chặng. Sai chặng thì báo lỗi rõ ràng."""
+    required = REQUIRED_DOC_TYPE[stage]
+    key = str(key or '').strip()
+    value = DRIVER_KEYS.get(key, key) if key in DRIVER_KEYS else key
+    value = value or required
+    if value not in STAGE_DOC_TYPES[stage]:
+        labels = ', '.join(str(DocumentType(t).label) for t in STAGE_DOC_TYPES[stage])
+        raise ValidationError(f'Chặng "{STAGE_LABELS[stage]}" chỉ nhận các loại: {labels}.')
+    return value
+
+
+def default_stage(trip, doc_type):
+    """Chặng mặc định cho một loại chứng từ khi người tải không nói rõ: loại bắt buộc → chặng của nó; loại khác → chặng của bước kế tiếp."""
+    for stage, required in REQUIRED_DOC_TYPE.items():
+        if doc_type == required:
+            return stage
+    from apps.dispatch import gss_workflow as wf
+    nxt = wf.next_step(trip.step_status)
+    stage = wf.EVIDENCE_STAGE.get(nxt) if nxt else 'EMPTY_RETURN'
+    if stage and doc_type in STAGE_DOC_TYPES.get(stage, []):
+        return stage
+    for st, types in STAGE_DOC_TYPES.items():
+        if doc_type in types:
+            return st
+    return None
+
+
+def requests(trip):
+    """Yêu cầu bổ sung đang mở: chứng từ bị trả lại mà chưa có file thay thế (cùng chặng, cùng loại). Cho tài xế và nhà xe thấy."""
+    docs = (TripDocument.objects.filter(trip=trip, is_deleted=False, is_superseded=False).exclude(workflow_stage='').exclude(reject_reason='')
+            .order_by('-created_at', '-id'))
+    seen, out = set(), []
+    for d in docs:
+        key = (d.workflow_stage, d.document_type)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({'stage': d.workflow_stage, 'stage_label': STAGE_LABELS.get(d.workflow_stage, ''), 'type': d.document_type,
+                    'type_label': d.get_document_type_display(), 'reason': d.reject_reason, 'doc_id': d.id,
+                    'at': d.verified_at.isoformat() if d.verified_at else d.updated_at.isoformat()})
+    return out
+
+
+def requests_map(trip_ids):
+    """{trip_id: [yêu cầu bổ sung đang mở]} cho nhiều chuyến cùng lúc (cổng nhà xe)."""
+    docs = (TripDocument.objects.filter(trip_id__in=list(trip_ids), is_deleted=False, is_superseded=False).exclude(workflow_stage='')
+            .exclude(reject_reason='').order_by('-created_at', '-id'))
+    out, seen = {}, set()
+    for d in docs:
+        key = (d.trip_id, d.workflow_stage, d.document_type)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.setdefault(d.trip_id, []).append({'stage': d.workflow_stage, 'stage_label': STAGE_LABELS.get(d.workflow_stage, ''),
+                                              'type': d.document_type, 'type_label': d.get_document_type_display(), 'reason': d.reject_reason})
+    return out
+
+
+def review_summary(trip):
+    """Số file theo trạng thái đối chiếu (chờ / đã duyệt / cần bổ sung) cho màn hình tài xế."""
+    qs = TripDocument.objects.filter(trip=trip, is_deleted=False).exclude(workflow_stage='').exclude(file_path='')
+    return {'pending': qs.filter(is_verified=False, reject_reason='').count(), 'verified': qs.filter(is_verified=True).count(),
+            'rejected': qs.filter(is_verified=False, is_superseded=False).exclude(reject_reason='').count()}
+
 
 
 def serialize(doc):
@@ -87,7 +156,7 @@ def _timemark(fileobj, text):
         return fileobj
 
 
-def add_attachments(trip, stage, files, *, label='', meta=None, staff=False):
+def add_attachments(trip, stage, files, *, label='', meta=None, staff=False, doc_type=None, extracted=None):
     """Thêm file vào chặng; hoặc tất cả cùng được nhận hoặc không file nào (trả lỗi rõ ràng).
 
     meta (từ thiết bị): {'source': 'camera'|'library', 'device_time', 'gps': {lat,lng}}. Tài xế (không phải nhân viên) phải chụp
@@ -98,6 +167,8 @@ def add_attachments(trip, stage, files, *, label='', meta=None, staff=False):
         raise ValidationError('Ảnh bằng chứng phải chụp trực tiếp bằng camera, không chọn từ thư viện.')
     if stage not in STAGE_LABELS:
         raise ValidationError('Chặng chứng từ không hợp lệ.')
+    doc_type = resolve_doc_type(stage, doc_type)
+    extracted = extracted or {}
     files = list(files or [])
     if not files:
         raise ValidationError('Chưa chọn file nào.')
@@ -110,7 +181,7 @@ def add_attachments(trip, stage, files, *, label='', meta=None, staff=False):
             locked = DispatchTrip.objects.select_for_update().get(pk=trip.pk)
             if locked.step_status == 'CANCELLED':
                 raise ValidationError('Chuyến đã hủy, không thể thêm chứng từ.')
-            existing = stage_file_count(locked, stage)
+            existing = stage_total_count(locked, stage)
             if existing + len(files) > MAX_FILES_PER_STAGE:
                 left = MAX_FILES_PER_STAGE - existing
                 raise ValidationError(f'Mỗi chặng tối đa {MAX_FILES_PER_STAGE} file; chặng "{STAGE_LABELS[stage]}" còn nhận thêm được {max(left, 0)} file.')
@@ -136,11 +207,16 @@ def add_attachments(trip, stage, files, *, label='', meta=None, staff=False):
                 cap = {'original': f'/media/{orig}', 'server_time': now.isoformat(), 'exif': exif,
                        'source': str(meta.get('source') or ('staff_upload' if staff else 'unknown'))[:20],
                        'device_time': str(meta.get('device_time') or '')[:40], 'gps': meta.get('gps') if isinstance(meta.get('gps'), dict) else None}
+                title = f'{STAGE_LABELS[stage]} #{seq}' if doc_type == REQUIRED_DOC_TYPE[stage] else f'{DocumentType(doc_type).label} #{seq}'
                 created.append(TripDocument.objects.create(
-                    trip=locked, document_type=STAGE_DOC_TYPE[stage], title=f'{STAGE_LABELS[stage]} #{seq}',
+                    trip=locked, document_type=doc_type, title=title,
                     file_path=f'/media/{name}', workflow_stage=stage, sequence_no=seq, uploaded_by_label=label[:150],
-                    extracted_container_no=locked.container_number, extracted_seal_no=locked.seal_number, ocr_confidence=0,
+                    extracted_container_no=(extracted.get('container_no') or locked.container_number or '')[:30],
+                    extracted_seal_no=(extracted.get('seal_no') or locked.seal_number or '')[:50], ocr_confidence=0,
                     capture_meta=cap))
+            # File mới bổ sung cho loại đã bị trả lại → đóng yêu cầu bổ sung cũ
+            TripDocument.objects.filter(trip=locked, workflow_stage=stage, document_type=doc_type, is_superseded=False, is_deleted=False
+                                        ).exclude(reject_reason='').update(is_superseded=True)
             return created
     except Exception:
         for name in saved_names:  # hoàn tác file đã ghi nếu giao dịch lỗi

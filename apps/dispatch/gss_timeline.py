@@ -25,16 +25,20 @@ def _step_logs(trip):
 
 def build_steps(trip):
     """7 mục: {step, code, title, time, done, active, docs, actor, overridden, stage}."""
-    from apps.dispatch.gss_attachments import list_attachments
+    from apps.documents.models import TripDocument
+    from apps.documents.service import row as doc_row
 
     labels = wf.step_labels_for(getattr(trip, 'shipment_type', 'IMPORT'))
     cancelled = trip.step_status == 'CANCELLED'
     cur = wf.STEPS.index(trip.step_status) if trip.step_status in wf.STEPS else 0
     logs = _step_logs(trip)
     docs_by_stage = {}
-    for d in list_attachments(trip):
-        if d['url']:
-            docs_by_stage.setdefault(d['stage'], []).append({'name': d['title'] or 'Chứng từ', 'url': d['url']})
+    qs = (TripDocument.objects.filter(trip=trip, is_deleted=False).exclude(workflow_stage='').exclude(file_path='')
+          .select_related('trip', 'trip__booking_order', 'trip__customer', 'trip__subcontractor', 'stored_file').order_by('workflow_stage', 'sequence_no'))
+    for d in qs:
+        r = doc_row(d)
+        if r['url']:
+            docs_by_stage.setdefault(d.workflow_stage, []).append({**r, 'name': r['type_label']})
 
     items = []
     for i, code in enumerate(wf.STEPS):
@@ -50,7 +54,7 @@ def build_steps(trip):
             'step': i + 1, 'code': code, 'title': labels.get(code, wf.STEP_LABELS[code]),
             'time': _fmt(ts) if done else '', 'done': done, 'active': active,
             'stage': stage, 'stage_label': wf.STAGE_LABELS.get(stage, ''),
-            'docs': docs_by_stage.get(stage, []) if done else [],
+            'docs': docs_by_stage.get(stage, []),
             'actor': actor, 'overridden': overridden,
         })
     return items

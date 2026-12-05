@@ -273,6 +273,7 @@ urlpatterns = [
     path('api/gss/bookings/<int:pk>/documents/<int:doc_id>/', gss_booking_api.GssBookingDocumentsAPIView.as_view()),
     path('api/documents/files/', doc_api.FilesAPI.as_view()),
     path('api/documents/files/<uuid:public_id>/review/', doc_api.ReviewAPI.as_view()),
+    path('api/documents/trips/<str:trip_code>/complete-review/', doc_api.TripCompleteReviewAPI.as_view()),
     path('api/documents/options/', doc_api.OptionsAPI.as_view()),
     path('api/documents/tree/', doc_api.TreeAPI.as_view()),
     path('api/documents/summary/', doc_api.SummaryAPI.as_view()),

@@ -6,6 +6,8 @@ from apps.customers.models import Customer
 from apps.fleet.models import Vehicle, VehicleType
 from apps.personnel.models import Employee, EmployeeRole
 from apps.dispatch.models import DispatchTrip, TripStatus
+from django.test import override_settings
+from apps.dispatch.test_gss import MEDIA, png
 
 class DriverTokenRevocationTestCase(TestCase):
     def setUp(self):
@@ -181,6 +183,7 @@ class DriverPortalMistakeCorrectionTestCase(TestCase):
         exp2.refresh_from_db()
         self.assertTrue(exp2.is_deleted)
 
+    @override_settings(MEDIA_ROOT=MEDIA)
     def test_driver_document_correction_lifecycle(self):
         # 1. Tạo chứng từ (vd: Giám định vỏ cont với số Cont ban đầu)
         add_doc_res = self.client.post(
@@ -188,11 +191,12 @@ class DriverPortalMistakeCorrectionTestCase(TestCase):
             data={
                 'doc_type': 'Ảnh giám định vỏ Cont',
                 'container_no': 'TEMU9999999',
-                'seal_no': 'SEAL888'
+                'seal_no': 'SEAL888',
+                'file': png()
             },
             HTTP_X_TRIP_HASH=self.token
         )
-        self.assertEqual(add_doc_res.status_code, 200)
+        self.assertEqual(add_doc_res.status_code, 200, add_doc_res.content)
         from apps.documents.models import TripDocument
         doc = TripDocument.objects.filter(trip=self.trip, is_deleted=False).first()
         self.assertIsNotNone(doc)
