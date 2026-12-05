@@ -710,20 +710,8 @@ class TripDetailAPIView(APIView):
 
         self.check_object_permissions(request, trip)
 
-        sync_trip_10_step_timeline(trip)
-        timeline_specs = build_10_step_timeline_spec(trip)
-        timeline_data = [
-            {
-                'step': item['step'],
-                'title': item['title'],
-                'time': item['time'],
-                'done': item['done'],
-                'active': item['active'],
-                'docs': item.get('docs', []),
-                'actor': item.get('actor', ''),
-            }
-            for item in timeline_specs
-        ]
+        from apps.dispatch import gss_timeline
+        timeline_data = gss_timeline.build_steps(trip)
 
         expenses = trip.expenses.select_related('driver', 'vehicle', 'expense_item').filter(is_deleted=False)
         # Defensive deduplication: đảm bảo trên giao diện không bao giờ hiển thị chứng từ trùng lặp
@@ -975,6 +963,7 @@ class TripDetailAPIView(APIView):
             'cutoff': trip.cutoff_time or '-',
             'notes': trip.special_notes or '',
             'timeline': timeline_data,
+            'workflow': gss_timeline.workflow_state(trip),
             'expenses': expenses_data,
             'cost_sheet': cost_sheet,
             'documents': documents_data,
@@ -1263,27 +1252,6 @@ class TripDetailAPIView(APIView):
                     notes=f"Phụ cấp lưu đêm trực xe sau 0h ({trip.overnight_wait_hours}h)"
                 )
         trip.save()
-
-        # Đồng bộ lại 10 bước tiến độ điều vận theo dữ liệu thời gian mới
-        try:
-            from apps.dispatch.timeline_service import sync_trip_10_step_timeline
-            sync_trip_10_step_timeline(trip)
-        except Exception:
-            pass
-
-        # Ghi log mốc thời gian vào Timeline nếu có
-        now_str = timezone.localtime().strftime('%H:%M %d/%m')
-        if data.get('actual_dropoff_time'):
-            step_title = f"Hạ bãi thực tế tại {trip.dropoff_location}: {trip.actual_dropoff_time}"
-            if not trip.timeline_items.filter(title__icontains='Hạ bãi thực tế').exists():
-                TripTimelineItem.objects.create(
-                    trip=trip,
-                    step_number=trip.timeline_items.count() + 1,
-                    title=step_title,
-                    time_display=trip.actual_dropoff_time or now_str,
-                    is_done=True,
-                    is_active=False
-                )
 
         from apps.fleet.load_compat import load_mismatch
         return Response({

@@ -50,12 +50,6 @@
                 class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs flex items-center transition-all font-heading">
                 <i class="ph-bold ph-copy mr-1.5 text-base text-teal-600"></i> Link Tài Xế
             </button>
-            <!-- 4. Nút Bật/Tắt Giả Lập Điện Thoại Tài Xế (Right Drawer) -->
-            <button id="btn-toggle-driver-phone" type="button" onclick="toggleDriverPhoneDrawer()" title="Bật / Ẩn màn hình điện thoại giả lập tài xế"
-                class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-2xs flex items-center transition-all font-heading cursor-pointer">
-                <i class="ph-bold ph-device-mobile mr-1.5 text-base"></i>
-                <span id="btn-toggle-driver-phone-label">Màn Hình Tài Xế</span>
-            </button>
             <a id="driver-portal-btn" href="#" target="_blank" class="hidden"></a>
             <!-- 5. Nhắn Zalo Tài xế -->
             <a id="zalo-driver-link" href="#" target="_blank" title="Mở Zalo nhắn tin trực tiếp cho tài xế"
@@ -149,7 +143,7 @@
                         <i class="ph-bold ph-truck mr-2 text-teal-600 text-lg"></i>
                         <span>Thông Tin Vận Chuyển & Chứng Từ EIR</span>
                     </h3>
-                    <span class="text-[11px] font-bold text-slate-400 normal-case">Quy trình điều vận 11 bước</span>
+                    <span class="text-[11px] font-bold text-slate-400 normal-case">Quy trình điều vận 7 bước</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -529,13 +523,13 @@
                 </div>
             </div>
 
-            <!-- HÀNG 4: TIẾN ĐỘ 11 BƯỚC & CHỨNG TỪ GỐC LIÊN QUAN -->
+            <!-- HÀNG 4: TIẾN ĐỘ 7 BƯỚC & CHỨNG TỪ GỐC LIÊN QUAN -->
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                <!-- Tiến độ Thực Hiện (Quy trình 11 Bước) dạng Lưới Grid Chuẩn (xl:col-span-7) -->
+                <!-- Tiến độ thực hiện (7 bước GSS) dạng lưới chuẩn (xl:col-span-7) -->
                 <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
                     <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center font-heading">
-                            <i class="ph-bold ph-check-circle mr-2 text-teal-600 text-lg"></i> Tiến độ Thực Hiện (Quy trình 11 Bước)
+                            <i class="ph-bold ph-check-circle mr-2 text-teal-600 text-lg"></i> Tiến độ Thực Hiện (7 Bước)
                         </h3>
                         <span class="text-xs font-bold bg-teal-50 text-teal-700 px-3 py-1 rounded-full border border-teal-200/60 font-heading">
                             Chuỗi Cung Ứng Khép Kín
@@ -576,367 +570,11 @@
 
         </div>
 
-        <!-- RIGHT SIDE DRAWER: GIẢ LẬP ĐIỆN THOẠI TÀI XẾ (GSS DRIVER MOBILE PHONE) -->
-        <aside id="driver-phone-drawer" class="hidden w-[380px] xl:w-[410px] shrink-0 border-l border-slate-200 bg-slate-100 flex flex-col h-full overflow-hidden shadow-2xl z-20 transition-all duration-300">
-            <!-- Header của Drawer -->
-            <div class="p-3 bg-white border-b border-slate-200 flex items-center justify-between shrink-0 shadow-2xs">
-                <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center text-base font-bold shrink-0">
-                        <i class="ph-bold ph-device-mobile"></i>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-black text-slate-800 font-heading">Màn Hình Tài Xế Hiện Trường</h4>
-                        <p class="text-[10px] text-slate-400 font-medium">Giải Pháp Xanh · Mô phỏng ứng dụng tài xế</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <a id="driver-phone-open-tab" href="#" target="_blank" class="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-slate-100 transition-colors" title="Mở trang tài xế ở tab riêng độc lập">
-                        <i class="ph-bold ph-arrow-square-out text-base"></i>
-                    </a>
-                    <button type="button" onclick="toggleDriverPhoneDrawer(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Đóng giả lập">
-                        <i class="ph-bold ph-x text-base"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Khung điện thoại thoại cuộn dọc -->
-            <div class="flex-1 overflow-y-auto p-4 flex justify-center items-start bg-slate-100/90">
-                <!-- KHUNG IPHONE GIẢ LẬP -->
-                <div class="w-[330px] sm:w-[340px] bg-slate-900 rounded-[44px] p-2.5 shadow-2xl border-4 border-slate-800 ring-1 ring-slate-700/50 relative overflow-hidden flex flex-col h-[680px]">
-                    <!-- Fake Notch -->
-                    <div class="absolute top-0 inset-x-0 h-5 bg-slate-900 rounded-b-xl z-30 w-28 mx-auto flex items-center justify-center space-x-1.5">
-                        <div class="w-1.5 h-1.5 bg-slate-700 rounded-full"></div>
-                        <div class="w-8 h-1 bg-slate-700 rounded-full"></div>
-                    </div>
-
-                    <!-- App Header -->
-                    <div class="bg-gradient-to-r from-teal-800 via-teal-900 to-teal-950 pt-7 pb-2.5 px-3.5 text-white z-20 shadow-md">
-                        <div class="flex items-center justify-between mb-1">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] font-black bg-white/20 px-2 py-0.5 rounded uppercase tracking-wider font-heading">GSS DRIVER</span>
-                                <span id="app-status-badge" class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 uppercase">ĐANG ĐI</span>
-                            </div>
-                            <button onclick="viewTripDetail(currentActiveTripCode)" title="Tải lại dữ liệu app" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-teal-200 transition-colors cursor-pointer">
-                                <i class="ph-bold ph-arrows-clockwise text-xs"></i>
-                            </button>
-                        </div>
-                        <div class="flex items-center justify-between mt-1">
-                            <div class="overflow-hidden">
-                                <h3 class="font-black text-sm leading-tight truncate font-heading" id="app-trip-code">GSS-XXX</h3>
-                                <div class="text-[11px] text-teal-200 truncate mt-0.5" id="app-driver-name">Tài xế: --</div>
-                            </div>
-                            <div class="text-right shrink-0">
-                                <span class="text-[11px] font-black font-mono bg-amber-300 text-slate-900 px-2 py-0.5 rounded shadow-2xs inline-block" id="app-vehicle-plate">--</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- App Body (Scrollable) -->
-                    <div class="bg-slate-100 flex-1 overflow-y-auto z-10 pb-24 p-2.5 space-y-2.5 text-slate-800">
-
-                        <!-- 1. NÚT MỞ POPUP THÔNG TIN VẬN ĐƠN & CONTAINER -->
-                        <button type="button" onclick="openSimTripDetailsModal()" class="w-full p-2.5 rounded-xl bg-white hover:bg-teal-50/70 border border-slate-200 hover:border-teal-300 flex items-center justify-between text-left transition-all shadow-2xs active:scale-[0.98] cursor-pointer">
-                            <div class="flex items-center gap-2.5 overflow-hidden">
-                                <div class="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                                    <i class="ph-bold ph-file-text text-base"></i>
-                                </div>
-                                <div class="overflow-hidden">
-                                    <div class="text-xs font-black text-slate-900 flex items-center gap-1.5 truncate font-heading">
-                                        <span>Thông tin Vận Đơn & Container</span>
-                                        <span id="app-customs-dot" class="w-2 h-2 rounded-full bg-emerald-500 hidden" title="Có tờ khai Hải quan"></span>
-                                    </div>
-                                    <div class="text-[10.5px] text-slate-500 truncate mt-0.5">
-                                        Cont: <strong class="text-teal-800 font-mono" id="app-cont-no">--</strong> | BK: <span id="app-booking-no" class="font-mono">--</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1 text-teal-700 font-bold text-[11px] shrink-0 pl-1">
-                                <span>Chi tiết</span>
-                                <i class="ph-bold ph-caret-right text-xs"></i>
-                            </div>
-                        </button>
-
-                        <!-- 2. NÚT GỌN LỘ TRÌNH & CHỈ ĐƯỜNG (3 ĐIỂM) -->
-                        <button type="button" onclick="openSimRouteDetailsModal()" class="w-full p-2.5 rounded-xl bg-white hover:bg-teal-50/70 border border-slate-200 hover:border-teal-300 flex items-center justify-between text-left transition-all shadow-2xs active:scale-[0.98] cursor-pointer">
-                            <div class="flex items-center gap-2 overflow-hidden">
-                                <div class="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center text-sm shrink-0 shadow-2xs">
-                                    <i class="ph-bold ph-map-pin"></i>
-                                </div>
-                                <div class="overflow-hidden">
-                                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Lộ Trình & Chỉ Đường (3 Điểm)</div>
-                                    <div class="text-[11px] font-black text-slate-900 truncate mt-0.5" id="sim-current-dest">Đang đến: Bãi lấy cont</div>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1 bg-teal-700 text-white font-bold text-[10.5px] px-2 py-1 rounded-lg shrink-0">
-                                <i class="ph-bold ph-navigation-arrow"></i>
-                                <span>Chỉ đường</span>
-                            </div>
-                        </button>
-
-                        <!-- 3. SMART NEXT-ACTION HERO CARD (BƯỚC TIẾP THEO 1-CHẠM) -->
-                        <div id="sim-next-action-card" class="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white rounded-xl p-3 shadow-md border border-slate-700 relative overflow-hidden space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold text-amber-400">
-                                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                                    BƯỚC TIẾP THEO
-                                </span>
-                                <span class="text-[9.5px] text-slate-300" id="sim-next-step-label">Bước 1/10</span>
-                            </div>
-                            <div class="text-xs font-bold text-white mb-0.5" id="sim-next-action-title">Xác nhận nhận lệnh chuyến xe</div>
-                            <p class="text-[10.5px] text-slate-300 leading-relaxed" id="sim-next-action-desc">Tài xế bấm nhận chuyến để bắt đầu thực hiện hành trình.</p>
-                            <div id="sim-next-action-btns" class="pt-1">
-                                <!-- Injected by JS -->
-                            </div>
-                            <!-- Nút chụp chứng từ duy nhất -->
-                            <div class="pt-1.5 border-t border-slate-700/80">
-                                <button type="button" onclick="openOcrApp('chung-tu')" class="w-full py-2 bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-teal-200 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                                    <i class="ph-bold ph-camera text-sm text-teal-400"></i>
-                                    <span>Chụp / Tải Ảnh Chứng Từ</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- 4. ACCORDION: NHẬT KÝ MỐC THỜI GIAN (11 BƯỚC ĐIỀU VẬN) -->
-                        <div class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden">
-                            <button type="button" onclick="toggleSimTimelineAccordion()" class="w-full p-2.5 bg-slate-50/80 hover:bg-slate-100 flex items-center justify-between text-left transition-colors border-b border-slate-100 cursor-pointer">
-                                <span class="text-[11px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 font-heading">
-                                    <i class="ph-bold ph-clock-counter-clockwise text-teal-700"></i>
-                                    <span>Nhật Ký Mốc Thời Gian</span>
-                                </span>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-[9.5px] bg-teal-50 text-teal-700 font-bold px-1.5 py-0.5 rounded border border-teal-200">Báo Mốc</span>
-                                    <i id="sim-timeline-caret" class="ph-bold ph-caret-down text-slate-400 text-xs transition-transform duration-200"></i>
-                                </div>
-                            </button>
-                            <div id="sim-timeline-body" class="hidden p-2 space-y-2">
-                                <!-- Quick Milestone Buttons Grid -->
-                                <div class="grid grid-cols-2 gap-1.5 pb-2 border-b border-slate-100" id="sim-quick-milestones-grid">
-                                    <!-- Injected dynamically by renderSimQuickMilestones -->
-                                </div>
-                                <!-- Mini Milestone List -->
-                                <div id="sim-timeline-mini-list" class="space-y-1 text-xs">
-                                    <!-- Injected by JS -->
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 5. ACCORDION: CHI PHÍ ĐÃ KÊ -->
-                        <div class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden">
-                            <button type="button" onclick="toggleSimExpenseAccordion()" class="w-full p-2.5 bg-slate-50/80 hover:bg-slate-100 flex items-center justify-between text-left transition-colors border-b border-slate-100 cursor-pointer">
-                                <span class="text-[11px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 font-heading">
-                                    <i class="ph-bold ph-receipt text-teal-700"></i>
-                                    <span>Chi Phí Đã Kê (<span id="app-total-expense" class="text-teal-700 font-mono">0 đ</span>)</span>
-                                </span>
-                                <div class="flex items-center gap-1.5">
-                                    <i id="sim-expense-caret" class="ph-bold ph-caret-down text-slate-400 text-xs transition-transform duration-200"></i>
-                                </div>
-                            </button>
-                            <div id="sim-expense-body" class="p-2 space-y-1.5">
-                                <div id="app-expenses-list" class="space-y-1.5 max-h-48 overflow-y-auto">
-                                    <!-- Injected by JS -->
-                                </div>
-                                <button type="button" onclick="openModalAddExpense()" class="w-full py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer">
-                                    <i class="ph-bold ph-plus-circle"></i>
-                                    <span>+ Thêm Dòng Chi Phí</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- App Bottom Action Bar -->
-                    <div class="absolute bottom-0 inset-x-0 bg-white border-t border-slate-200 z-20 px-2 py-1.5 shadow-lg pb-3">
-                        <div class="grid grid-cols-4 gap-1">
-                            <button onclick="openSimIncidentModal()" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 transition-all active:scale-95 cursor-pointer">
-                                <i class="ph-bold ph-warning-octagon text-lg text-rose-600"></i>
-                                <span class="text-[9px] font-bold mt-0.5">Báo Sự Cố</span>
-                            </button>
-                            <button onclick="openSimContactModal('dispatcher')" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 transition-all active:scale-95 cursor-pointer">
-                                <i class="ph-bold ph-phone-call text-lg text-teal-700"></i>
-                                <span class="text-[9px] font-bold mt-0.5">Gọi Điều Độ</span>
-                            </button>
-                            <button onclick="openSimContactModal('consignee')" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 transition-all active:scale-95 cursor-pointer">
-                                <i class="ph-bold ph-buildings text-lg text-blue-700"></i>
-                                <span class="text-[9px] font-bold mt-0.5">Gọi Nhận Hàng</span>
-                            </button>
-                            <button onclick="openModalAddExpense()" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 transition-all active:scale-95 cursor-pointer">
-                                <i class="ph-bold ph-receipt text-lg text-amber-700"></i>
-                                <span class="text-[9px] font-bold mt-0.5">Kê Chi Phí</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </aside>
     </div>
 </div>
 
 
-<div id="modal-sim-route-details" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs hidden-view p-4 animate-fade-in">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-slide-up flex flex-col max-h-[90vh]">
-        <div class="bg-gradient-to-r from-teal-800 to-teal-950 text-white px-5 py-3.5 flex justify-between items-center shrink-0">
-            <div class="flex items-center gap-2">
-                <i class="ph-bold ph-map-trifold text-teal-300 text-xl"></i>
-                <div>
-                    <h3 class="font-bold text-sm font-heading">Lộ Trình & Chỉ Đường (3 Điểm)</h3>
-                    <p class="text-[10.5px] text-teal-200">Google Maps dẫn đường cho từng điểm</p>
-                </div>
-            </div>
-            <button onclick="closeSimRouteDetailsModal()" class="text-teal-200 hover:text-white p-1 rounded-lg">
-                <i class="ph ph-x text-lg"></i>
-            </button>
-        </div>
-        <div class="p-4 space-y-2.5 overflow-y-auto text-xs text-slate-700">
-            <!-- Điểm 1: Lấy Cont / Hàng -->
-            <div id="sim-modal-leg1-card" class="p-2.5 rounded-xl border bg-slate-50 border-slate-200">
-                <div class="flex items-center justify-between gap-1.5">
-                    <div class="flex items-start gap-2 overflow-hidden">
-                        <div id="sim-modal-leg1-icon" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mt-0.5 shrink-0 bg-slate-200 text-slate-600">1</div>
-                        <div class="overflow-hidden">
-                            <div class="text-[10.5px] font-bold uppercase tracking-wider" id="sim-modal-leg1-badge">Điểm 1: Lấy Cont / Hàng</div>
-                            <div class="text-xs font-bold text-slate-900 truncate mt-0.5" id="sim-modal-leg1-name">--</div>
-                        </div>
-                    </div>
-                    <a id="sim-modal-leg1-map" href="#" target="_blank" class="shrink-0 inline-flex items-center gap-1 bg-white hover:bg-teal-50 text-teal-800 border border-slate-300 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-2xs">
-                        <i class="ph-bold ph-navigation-arrow"></i>
-                        <span>Chỉ đường</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- Điểm 2: Kho Đóng / Trả Hàng -->
-            <div id="sim-modal-leg2-card" class="p-2.5 rounded-xl border bg-slate-50 border-slate-200">
-                <div class="flex items-center justify-between gap-1.5">
-                    <div class="flex items-start gap-2 overflow-hidden">
-                        <div id="sim-modal-leg2-icon" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mt-0.5 shrink-0 bg-slate-200 text-slate-600">2</div>
-                        <div class="overflow-hidden">
-                            <div class="text-[10.5px] font-bold uppercase tracking-wider" id="sim-modal-leg2-badge">Điểm 2: Kho Đóng / Trả Hàng</div>
-                            <div class="text-xs font-bold text-slate-900 truncate mt-0.5" id="sim-modal-leg2-name">--</div>
-                        </div>
-                    </div>
-                    <a id="sim-modal-leg2-map" href="#" target="_blank" class="shrink-0 inline-flex items-center gap-1 bg-white hover:bg-teal-50 text-teal-800 border border-slate-300 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-2xs">
-                        <i class="ph-bold ph-navigation-arrow"></i>
-                        <span>Chỉ đường</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- Điểm 3: Bãi Hạ Vỏ Cont -->
-            <div id="sim-modal-leg3-card" class="p-2.5 rounded-xl border bg-slate-50 border-slate-200">
-                <div class="flex items-center justify-between gap-1.5">
-                    <div class="flex items-start gap-2 overflow-hidden">
-                        <div id="sim-modal-leg3-icon" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mt-0.5 shrink-0 bg-slate-200 text-slate-600">3</div>
-                        <div class="overflow-hidden">
-                            <div class="text-[10.5px] font-bold uppercase tracking-wider" id="sim-modal-leg3-badge">Điểm 3: Bãi Hạ Vỏ Cont</div>
-                            <div class="text-xs font-bold text-slate-900 truncate mt-0.5" id="sim-modal-leg3-name">--</div>
-                        </div>
-                    </div>
-                    <a id="sim-modal-leg3-map" href="#" target="_blank" class="shrink-0 inline-flex items-center gap-1 bg-white hover:bg-teal-50 text-teal-800 border border-slate-300 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-2xs">
-                        <i class="ph-bold ph-navigation-arrow"></i>
-                        <span>Chỉ đường</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-        <div class="p-3 bg-slate-50 border-t border-slate-100 shrink-0">
-            <button onclick="closeSimRouteDetailsModal()" class="w-full py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100">
-                Đóng
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL SIMULATOR: THÔNG TIN VẬN ĐƠN & CONTAINER CHI TIẾT -->
-<div id="modal-sim-trip-details" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs hidden-view p-4 animate-fade-in">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-slide-up flex flex-col max-h-[90vh]">
-        <div class="bg-gradient-to-r from-teal-800 to-teal-950 text-white px-5 py-3.5 flex justify-between items-center shrink-0">
-            <div class="flex items-center gap-2">
-                <i class="ph-bold ph-file-text text-teal-300 text-xl"></i>
-                <div>
-                    <h3 class="font-bold text-sm font-heading">Thông Tin Vận Đơn & Container</h3>
-                    <p class="text-[10.5px] text-teal-200" id="sim-modal-trip-code">Lệnh: GSS-XXX</p>
-                </div>
-            </div>
-            <button onclick="closeSimTripDetailsModal()" class="text-teal-200 hover:text-white p-1 rounded-lg">
-                <i class="ph ph-x text-lg"></i>
-            </button>
-        </div>
-
-        <div class="p-4 space-y-3 overflow-y-auto text-xs text-slate-700">
-            <!-- Khối 1: Container & Seal -->
-            <div class="bg-teal-50/70 p-3 rounded-xl border border-teal-200 space-y-1.5">
-                <div class="text-[10.5px] font-black text-teal-900 uppercase tracking-wider font-heading flex items-center justify-between">
-                    <span>1. Container & Chì (Seal)</span>
-                    <span class="text-[10px] bg-teal-200 text-teal-900 px-1.5 py-0.2 rounded font-mono" id="sim-modal-cont-type">40HC</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <div>
-                        <span class="text-[10.5px] text-slate-500 block">Số Container:</span>
-                        <strong class="text-sm font-black text-slate-900 font-mono" id="sim-modal-cont-no">-</strong>
-                    </div>
-                    <div>
-                        <span class="text-[10.5px] text-slate-500 block">Số Chì (Seal):</span>
-                        <strong class="text-sm font-bold text-slate-900 font-mono" id="sim-modal-seal-no">-</strong>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Khối 2: Booking & Khách Hàng -->
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
-                <div class="text-[10.5px] font-black text-slate-800 uppercase tracking-wider font-heading">2. Booking & Khách Hàng</div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <div>
-                        <span class="text-[10.5px] text-slate-500 block">Số Booking / B/L:</span>
-                        <strong class="font-mono text-teal-800 text-xs" id="sim-modal-booking">-</strong>
-                    </div>
-                    <div>
-                        <span class="text-[10.5px] text-slate-500 block">Hãng Tàu:</span>
-                        <strong class="text-slate-800 text-xs" id="sim-modal-shipping-line">-</strong>
-                    </div>
-                    <div class="col-span-2">
-                        <span class="text-[10.5px] text-slate-500 block">Khách Hàng:</span>
-                        <strong class="text-slate-900 text-xs" id="sim-modal-customer">-</strong>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Khối 3: Cửa Dock & Hạn Hải Quan, Free DET/DEM -->
-            <div class="grid grid-cols-2 gap-2">
-                <div class="bg-amber-50/60 p-2.5 rounded-xl border border-amber-200">
-                    <span class="text-[10px] font-bold text-amber-900 uppercase block">Cửa Dock Kho</span>
-                    <strong class="text-xs font-black text-amber-950 font-mono mt-0.5 block" id="sim-modal-dock">-</strong>
-                </div>
-                <div class="bg-blue-50/60 p-2.5 rounded-xl border border-blue-200">
-                    <span class="text-[10px] font-bold text-blue-900 uppercase block">Hạn Free DET / DEM</span>
-                    <strong class="text-xs font-black text-blue-950 font-mono mt-0.5 block" id="sim-modal-det">-</strong>
-                </div>
-            </div>
-
-            <!-- Khối 4: Tờ Khai Hải Quan & Tạm Ứng -->
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
-                <div class="flex justify-between items-center text-[11px]">
-                    <span class="text-slate-500">Tờ khai Hải quan:</span>
-                    <strong class="font-mono text-slate-800" id="sim-modal-customs">-</strong>
-                </div>
-                <div class="flex justify-between items-center text-[11px] pt-1 border-t border-slate-200">
-                    <span class="text-slate-500">Tiền tạm ứng chuyến:</span>
-                    <strong class="font-mono text-teal-800 font-bold" id="sim-modal-advance">0 đ</strong>
-                </div>
-            </div>
-        </div>
-
-        <div class="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
-            <button type="button" id="btn-edit-trip-from-sim-details" onclick="editTripFromSimModal()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold font-heading transition-colors flex items-center gap-1.5 cursor-pointer">
-                <i class="ph-bold ph-pencil-simple text-sm"></i>
-                <span>Sửa</span>
-            </button>
-            <button type="button" onclick="closeSimTripDetailsModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold font-heading transition-colors cursor-pointer">
-                Đóng
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL SIMULATOR: BÁO SỰ CỐ HIỆN TRƯỜNG -->
+<!-- MODAL: BÁO SỰ CỐ HIỆN TRƯỜNG -->
 <div id="modal-sim-incident" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs hidden-view p-4 animate-fade-in">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-slide-up flex flex-col">
         <div class="bg-rose-700 text-white px-5 py-3.5 flex justify-between items-center shrink-0">

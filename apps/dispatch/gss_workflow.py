@@ -184,12 +184,6 @@ def advance(trip, target, *, user=None, actor_label='', reason='', fields=None, 
     trip.status = LEGACY_STATUS[target]
     trip.save()
 
-    try:
-        from apps.dispatch.timeline_service import sync_trip_10_step_timeline
-        sync_trip_10_step_timeline(trip)
-    except Exception:
-        pass
-
     from core.models import TrackingEventLog
     label = actor_label or (user.get_username() if staff else ('Điều độ nhà xe' if by_vendor else 'tài xế qua link/QR'))
     TrackingEventLog.objects.create(

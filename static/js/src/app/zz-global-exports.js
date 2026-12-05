@@ -282,16 +282,9 @@ window.applyDashboardPnlFilters = typeof applyDashboardPnlFilters !== 'undefined
 window.openOcrApp = typeof openOcrApp !== 'undefined' ? openOcrApp : undefined;
 window.startOcrScan = typeof startOcrScan !== 'undefined' ? startOcrScan : undefined;
 window.submitOcrData = typeof submitOcrData !== 'undefined' ? submitOcrData : undefined;
-window.openSimContactModal = typeof openSimContactModal !== 'undefined' ? openSimContactModal : undefined;
 window.openSimIncidentModal = typeof openSimIncidentModal !== 'undefined' ? openSimIncidentModal : undefined;
 window.closeSimIncidentModal = typeof closeSimIncidentModal !== 'undefined' ? closeSimIncidentModal : undefined;
 window.submitSimIncident = typeof submitSimIncident !== 'undefined' ? submitSimIncident : undefined;
-window.openSimRouteDetailsModal = typeof openSimRouteDetailsModal !== 'undefined' ? openSimRouteDetailsModal : undefined;
-window.closeSimRouteDetailsModal = typeof closeSimRouteDetailsModal !== 'undefined' ? closeSimRouteDetailsModal : undefined;
-window.openSimTripDetailsModal = typeof openSimTripDetailsModal !== 'undefined' ? openSimTripDetailsModal : undefined;
-window.closeSimTripDetailsModal = typeof closeSimTripDetailsModal !== 'undefined' ? closeSimTripDetailsModal : undefined;
-window.toggleSimTimelineAccordion = typeof toggleSimTimelineAccordion !== 'undefined' ? toggleSimTimelineAccordion : undefined;
-window.toggleSimExpenseAccordion = typeof toggleSimExpenseAccordion !== 'undefined' ? toggleSimExpenseAccordion : undefined;
 window.openCreateTripPage = typeof openCreateTripPage !== 'undefined' ? openCreateTripPage : undefined;
 window.backToDispatch = typeof backToDispatch !== 'undefined' ? backToDispatch : undefined;
 

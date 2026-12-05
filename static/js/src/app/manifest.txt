@@ -37,7 +37,8 @@ dispatch/vendor-admin.js
 dispatch/documents.js
 dispatch/transport-order.js
 dispatch/trip-expenses.js
-dispatch/driver-simulator.js
+dispatch/trip-workflow.js
+dispatch/trip-incident.js
 dispatch/create-trip/page.js
 dispatch/create-trip/booking-files.js
 dispatch/create-trip/carrier-and-submit.js

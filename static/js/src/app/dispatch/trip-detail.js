@@ -9,6 +9,17 @@
 let currentActiveTripCode = null;
 let currentActiveTripData = null;
 let currentOcrMode = 'phi-ton';
+// Màu huy hiệu theo bước điều vận GSS (step_status)
+const STEP_STYLE_MAP = {
+    READY: 'bg-sky-50 text-sky-700 border-sky-200',
+    ARRIVED_AT_PICKUP: 'bg-amber-50 text-amber-700 border-amber-200',
+    LOADED_ON_VEHICLE: 'bg-amber-50 text-amber-700 border-amber-200',
+    ARRIVED_AT_DELIVERY: 'bg-amber-50 text-amber-700 border-amber-200',
+    UNLOADED: 'bg-teal-50 text-teal-700 border-teal-200',
+    RETURNING_EMPTY: 'bg-teal-50 text-teal-700 border-teal-200',
+    EMPTY_RETURNED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
+};
 
 // --- 3. XEM CHI TIẾT CHUYẾN XE & BẢNG KÊ CHI PHÍ GSS ---
 async function viewTripDetail(tripCode, updateHistory = true) {
@@ -334,10 +345,6 @@ async function viewTripDetail(tripCode, updateHistory = true) {
         if (driverPortalBtn) {
             driverPortalBtn.href = driverPortalUrl;
         }
-        const phoneOpenTabBtn = document.getElementById('driver-phone-open-tab');
-        if (phoneOpenTabBtn) {
-            phoneOpenTabBtn.href = driverPortalUrl;
-        }
 
         const zaloLink = document.getElementById('zalo-driver-link');
         if (zaloLink) {
@@ -345,11 +352,11 @@ async function viewTripDetail(tripCode, updateHistory = true) {
         }
 
         // Status Badge
-        const statusCls = STATUS_STYLE_MAP[trip.status] || 'bg-slate-100 text-slate-700 border-slate-300';
+        const statusCls = STEP_STYLE_MAP[(trip.workflow || {}).step] || STATUS_STYLE_MAP[trip.status] || 'bg-slate-100 text-slate-700 border-slate-300';
         const badge = document.getElementById('detail-status-badge');
         if (badge) {
             badge.className = `px-2.5 py-0.5 rounded-md text-xs font-bold border uppercase tracking-wider font-heading ${statusCls}`;
-            badge.innerText = trip.status_label || trip.status_display || STATUS_NAME_MAP[trip.status] || trip.status || 'Chưa xác định';
+            badge.innerText = (trip.workflow && trip.workflow.step_label) || trip.status_label || trip.status_display || 'Chưa xác định';
         }
 
         // Cập nhật Cảnh báo SLA & Từ chối Chuyến Xe
@@ -426,10 +433,10 @@ async function viewTripDetail(tripCode, updateHistory = true) {
         // --- RENDER BẢNG KÊ CHI PHÍ (8 MỤC CHUẨN GSS) ---
         renderCostSheetTable(trip);
 
-        // --- RENDER MOBILE SIMULATOR DATA ---
-        renderDriverMobileApp(trip);
+        // --- THANH ĐIỀU HÀNH BƯỚC TIẾP THEO (7 BƯỚC GSS) ---
+        renderTripWorkflowBar(trip);
 
-        // --- RENDER TIẾN ĐỘ THỰC HIỆN (QUY TRÌNH 10 BƯỚC) DẠNG LƯỚI BẢNG CHUẨN ---
+        // --- RENDER TIẾN ĐỘ THỰC HIỆN (7 BƯỚC GSS) DẠNG LƯỚI BẢNG CHUẨN ---
         const tContainer = document.getElementById('detail-timeline');
         if (tContainer) {
             const timelineList = trip.timeline || [];
@@ -459,8 +466,8 @@ async function viewTripDetail(tripCode, updateHistory = true) {
                     let textClass = 'text-slate-400 font-normal text-[13px]';
                     let actorTextClass = 'text-slate-400 font-normal text-[13px]';
                     let actorDisplay = (item.actor && item.actor !== '—') ? item.actor : '—';
-                    let badgeHtml = (item.time === 'Chờ chốt sổ' || (item.step === 11 && !item.done))
-                        ? '<span class="text-xs font-normal text-slate-400 uppercase whitespace-nowrap">Chờ chốt sổ</span>'
+                    let badgeHtml = false
+                        ? ''
                         : '<span class="text-xs font-normal text-slate-400 uppercase">Chưa thực hiện</span>';
                     
                     if (item.active) {

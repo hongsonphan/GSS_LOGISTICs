@@ -176,22 +176,3 @@ async function submitOcrData() {
     }
 }
 
-
-window.confirmDispatcherMilestone = async function(step) {
-    if (!currentActiveTripCode) return;
-    const stepNum = parseInt(step, 10);
-    let milestoneCode = 'ACCEPTED_TRIP';
-    if (stepNum === 1 || stepNum === 2) milestoneCode = 'ACCEPTED_TRIP';
-    else if (stepNum === 3) milestoneCode = 'DEPARTED';
-    else if (stepNum === 4) milestoneCode = 'CONTAINER_PICKED';
-    else if (stepNum === 5) milestoneCode = 'APPROACHING_WAREHOUSE';
-    else if (stepNum === 6) milestoneCode = 'ARRIVED_WAREHOUSE';
-    else if (stepNum === 7) milestoneCode = 'START_UNLOADING';
-    else if (stepNum === 8) milestoneCode = 'FINISHED_UNLOADING';
-    else if (stepNum === 9) milestoneCode = 'DEPART_TO_DROPOFF';
-    else if (stepNum >= 10) milestoneCode = 'DROPOFF_COMPLETED';
-
-    if (typeof driverReportMilestone === 'function') {
-        await driverReportMilestone(milestoneCode);
-    }
-};

@@ -5,6 +5,10 @@ Tất cả các thay đổi đáng chú ý của dự án GSS TMS sẽ được 
 
 ## [Chưa phát hành]
 
+### Changed
+- **Trang chi tiết chuyến chỉ còn 7 bước GSS:** bảng "Tiến độ thực hiện" và thanh "Bước tiếp theo" lấy từ `step_status` qua module mới `apps/dispatch/gss_timeline.py` (`build_steps`, `workflow_state`; API `GET /api/trips/<mã>/` trả `timeline` 7 mục kèm giờ thật, chứng từ theo chặng, người thực hiện và khối `workflow`). Nút xác nhận bước, tải chứng từ, nhập số cont khi nhận hàng và đổi số cont khi hạ rỗng gọi thẳng `POST /api/gss/trips/<mã>/step/` và `/attachments/` (`static/js/src/app/dispatch/trip-workflow.js`), nên chốt chứng từ và nhật ký giống cổng tài xế. Huy hiệu trạng thái theo bước GSS.
+- Gỡ khỏi trang chi tiết: ngăn "Màn Hình Tài Xế" (điện thoại giả lập 10/11 bước), các nút mốc cũ, `driver-simulator.js` (nay chỉ còn `trip-incident.js` cho "Báo sự cố"), `confirmDispatcherMilestone`. `gss_workflow.advance` và `PATCH` chuyến không còn ghi `TripTimelineItem`. Test mới `apps/dispatch/test_trip_detail_steps.py`.
+
 ### Fixed
 - **Trang tra cứu của khách:** các mốc 3-6 nay lấy trạng thái hoàn thành/đang diễn ra theo `step_status` (7 bước) thay vì `TripStatus` cũ, giờ hiển thị là dấu thời gian thật của bước (trước đây hiện chuỗi mô tả như "Hẹn: 08:00", "Đang kéo về bãi 04/12"; mốc chưa tới để trống); chuyến hủy chỉ giữ mốc "Tiếp nhận đơn". Nhãn "Có chữ ký xác nhận" chỉ hiện khi có chứng từ POD. Test mới `apps/dispatch/test_tracking_milestones.py`.
 - **Cổng nhà xe:** liên kết sai/hết hạn hiện "Liên kết không dùng được" thay vì "Đang kết nối...".
