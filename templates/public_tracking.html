@@ -59,14 +59,14 @@
 
         <div class="flex items-center gap-2">
           <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-black shadow-xs
-            {% if trip.status == 'COMPLETED' %}bg-emerald-100 text-emerald-800 border border-emerald-300
-            {% elif trip.status == 'DELIVERED' %}bg-teal-100 text-teal-800 border border-teal-300
-            {% elif trip.status == 'UNLOADING' or trip.status == 'AT_WAREHOUSE' %}bg-amber-100 text-amber-900 border border-amber-300
-            {% elif trip.status == 'IN_TRANSIT' %}bg-sky-100 text-sky-800 border border-sky-300
-            {% elif trip.status == 'CANCELLED' %}bg-rose-100 text-rose-800 border border-rose-300
+            {% if status_tone == 'emerald' %}bg-emerald-100 text-emerald-800 border border-emerald-300
+            {% elif status_tone == 'teal' %}bg-teal-100 text-teal-800 border border-teal-300
+            {% elif status_tone == 'amber' %}bg-amber-100 text-amber-900 border border-amber-300
+            {% elif status_tone == 'sky' %}bg-sky-100 text-sky-800 border border-sky-300
+            {% elif status_tone == 'rose' %}bg-rose-100 text-rose-800 border border-rose-300
             {% else %}bg-slate-100 text-slate-700 border border-slate-300{% endif %}">
             <i class="ph-bold ph-circle text-[8px] mr-1.5 animate-pulse"></i>
-            {{ trip.get_status_display }}
+            {{ status_label }}
           </span>
         </div>
       </div>

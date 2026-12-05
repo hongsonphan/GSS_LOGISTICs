@@ -268,6 +268,19 @@ def help_view(request):
 
 
 
+_PUBLIC_STATUS_TONE = {
+    'READY': 'slate', 'ARRIVED_AT_PICKUP': 'sky', 'LOADED_ON_VEHICLE': 'sky', 'ARRIVED_AT_DELIVERY': 'amber',
+    'UNLOADED': 'teal', 'RETURNING_EMPTY': 'teal', 'EMPTY_RETURNED': 'emerald', 'CANCELLED': 'rose',
+}
+
+
+def _public_status_badge(trip):
+    """Huy hiệu trạng thái cho khách: theo bước GSS (`step_status`), không theo `status` 11 bước cũ."""
+    from apps.dispatch import gss_workflow as wf
+    step = trip.step_status
+    return wf.STEP_LABELS.get(step, step), _PUBLIC_STATUS_TONE.get(step, 'slate')
+
+
 def public_tracking_view(request, trip_hash):
     """
     Cổng Tra Cứu Vận Đơn Dành Cho Khách Hàng (Customer Tracking Portal).
@@ -311,8 +324,11 @@ def public_tracking_view(request, trip_hash):
         document_type=DocumentType.POD
     ).order_by('-created_at')
 
+    status_label, status_tone = _public_status_badge(trip)
     context = {
         'trip': trip,
+        'status_label': status_label,
+        'status_tone': status_tone,
         'trip_hash': trip.tracking_hashid,
         'customer_name': trip.customer.name if trip.customer else 'Khách hàng',
         'destination_warehouse': destination_wh,

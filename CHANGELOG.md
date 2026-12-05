@@ -10,6 +10,7 @@ Tất cả các thay đổi đáng chú ý của dự án GSS TMS sẽ được 
 - Gỡ khỏi trang chi tiết: ngăn "Màn Hình Tài Xế" (điện thoại giả lập 10/11 bước), các nút mốc cũ, `driver-simulator.js` (nay chỉ còn `trip-incident.js` cho "Báo sự cố"), `confirmDispatcherMilestone`. `gss_workflow.advance` và `PATCH` chuyến không còn ghi `TripTimelineItem`. Test mới `apps/dispatch/test_trip_detail_steps.py`.
 
 ### Fixed
+- **Trang tra cứu của khách ghi sai trạng thái:** huy hiệu trạng thái lấy theo bước GSS (`step_status`) thay vì `status` 11 bước cũ (chuyến mới phát lệnh không còn hiện "Chờ duyệt / Nháp"). Test mới `TrackingStatusBadge`.
 - **Trang tra cứu của khách:** các mốc 3-6 nay lấy trạng thái hoàn thành/đang diễn ra theo `step_status` (7 bước) thay vì `TripStatus` cũ, giờ hiển thị là dấu thời gian thật của bước (trước đây hiện chuỗi mô tả như "Hẹn: 08:00", "Đang kéo về bãi 04/12"; mốc chưa tới để trống); chuyến hủy chỉ giữ mốc "Tiếp nhận đơn". Nhãn "Có chữ ký xác nhận" chỉ hiện khi có chứng từ POD. Test mới `apps/dispatch/test_tracking_milestones.py`.
 - **Cổng nhà xe:** liên kết sai/hết hạn hiện "Liên kết không dùng được" thay vì "Đang kết nối...".
 - **Lệnh điều độ:** nhãn tiêu đề "Đã phân bổ (n/m cont)" đổi thành "Đã phát lệnh đủ (n/m cont)" vì số đếm là cont/chuyến đã phát lệnh (chuyến tạo thủ công cũng tính, không có phân bổ nhà xe).

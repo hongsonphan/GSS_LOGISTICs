@@ -64,3 +64,18 @@ class TrackingMilestoneTimes(GssBase):
         ms = build_customer_milestones(t)
         self.assertTrue(ms[0]['is_done'])
         self.assertFalse(any(m['is_done'] or m['is_active'] for m in ms[1:]))
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class TrackingStatusBadge(GssBase):
+    def test_badge_follows_step_status_not_legacy_status(self):
+        t = self.trip()  # READY, trạng thái cũ vẫn DRAFT
+        r = self.client.get(f'/tracking/{t.tracking_token}/')
+        self.assertContains(r, wf.STEP_LABELS['READY'])
+        self.assertNotContains(r, 'Chờ duyệt / Nháp')
+
+    def test_badge_shows_cancelled(self):
+        t = self.trip()
+        wf.cancel(t, user=self.staff, reason='Khách hủy')
+        r = self.client.get(f'/tracking/{t.tracking_token}/')
+        self.assertContains(r, 'Đã hủy')
